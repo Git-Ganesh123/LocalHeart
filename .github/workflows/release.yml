@@ -1,5 +1,7 @@
 name: Release
+# Run it from the Actions tab (Release > Run workflow), or push a v* tag.
 on:
+  workflow_dispatch:
   push:
     tags: ['v*']
 
@@ -39,8 +41,8 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
-          tagName: ${{ github.ref_name }}
-          releaseName: LocalHeart ${{ github.ref_name }}
+          tagName: v__VERSION__
+          releaseName: LocalHeart v__VERSION__
           releaseBody: Download the file for your computer below.
           releaseDraft: true
           args: ${{ matrix.args }}
