@@ -43,11 +43,15 @@
     <p class="lead">Private. Free. Works offline.</p>
   </div>
 
-  <a id="dl" class="btn" href="https://github.com/Git-Ganesh123/localheart/releases/latest">Download</a>
-  <p class="others" id="others">
-    <a href="https://github.com/Git-Ganesh123/localheart/releases/latest">Mac, Windows and Linux</a>
+  <a id="dl" class="btn" href="https://github.com/Git-Ganesh123/localheart/releases/latest/download/LocalHeart-Mac-AppleChip.dmg">Download for Mac</a>
+  <p class="others">
+    <a href="https://github.com/Git-Ganesh123/localheart/releases/latest/download/LocalHeart-Mac-AppleChip.dmg">Mac (Apple chip)</a> ·
+    <a href="https://github.com/Git-Ganesh123/localheart/releases/latest/download/LocalHeart-Mac-Intel.dmg">Mac (Intel)</a> ·
+    <a href="https://github.com/Git-Ganesh123/localheart/releases/latest/download/LocalHeart-Windows.exe">Windows</a> ·
+    <a href="https://github.com/Git-Ganesh123/localheart/releases/latest/download/LocalHeart-Linux.deb">Linux .deb</a> ·
+    <a href="https://github.com/Git-Ganesh123/localheart/releases/latest/download/LocalHeart-Linux.AppImage">Linux AppImage</a>
   </p>
-  <p class="mono" id="ver"></p>
+  <p class="mono">Free · about 5 MB · nothing else to install</p>
 
   <section id="first-open">
     <h2>First time opening it</h2>
@@ -55,7 +59,7 @@
     <details open>
       <summary>Mac</summary>
       <ol>
-        <li>Open the <b>.dmg</b> and drag LocalHeart into Applications.</li>
+        <li>Open the <b>.dmg</b> and drag LocalHeart into Applications. Not sure which Mac you have? Apple menu → About This Mac: “Apple M…” means Apple chip.</li>
         <li>Open LocalHeart. When it says it can't verify the app, click <b>Done</b>.</li>
         <li>Open <b>System Settings → Privacy &amp; Security</b>, scroll down, click <b>Open Anyway</b>.</li>
       </ol>
@@ -63,7 +67,7 @@
     <details>
       <summary>Windows</summary>
       <ol>
-        <li>Run the <b>setup.exe</b>.</li>
+        <li>Open <b>LocalHeart-Windows.exe</b>.</li>
         <li>If a blue window says “Windows protected your PC”, click <b>More info → Run anyway</b>.</li>
       </ol>
     </details>
@@ -79,32 +83,10 @@
   <footer>Open source · <a href="https://github.com/Git-Ganesh123/localheart">GitHub</a> · MIT · by Ganesh</footer>
 </main>
 <script>
-  // Point the big button at the right file for this computer.
-  const ua = navigator.userAgent;
-  const os = /Mac/.test(ua) ? 'mac' : /Win/.test(ua) ? 'win' : /Linux/.test(ua) ? 'linux' : '';
-  const label = { mac: 'Download for Mac', win: 'Download for Windows', linux: 'Download for Linux' }[os];
-  if (label) document.getElementById('dl').textContent = label;
-  fetch('https://api.github.com/repos/Git-Ganesh123/localheart/releases/latest')
-    .then((r) => r.json())
-    .then(async (rel) => {
-      const files = rel.assets || [];
-      const find = (re) => files.find((a) => re.test(a.name));
-      let mac = find(/aarch64\.dmg$/);
-      // Intel Macs report no arm64 hint; offer both on the page.
-      if (navigator.userAgentData) {
-        const h = await navigator.userAgentData.getHighEntropyValues(['architecture']).catch(() => ({}));
-        if (h.architecture === 'x86') mac = find(/x64\.dmg$/) || mac;
-      }
-      const pick = { mac, win: find(/setup\.exe$/), linux: find(/\.AppImage$/) }[os];
-      if (pick) document.getElementById('dl').href = pick.browser_download_url;
-      const links = [
-        ['Mac (Apple chip)', find(/aarch64\.dmg$/)], ['Mac (Intel)', find(/x64\.dmg$/)],
-        ['Windows', find(/setup\.exe$/)], ['Linux .deb', find(/\.deb$/)], ['Linux AppImage', find(/\.AppImage$/)],
-      ].filter(([, a]) => a).map(([n, a]) => `<a href="${a.browser_download_url}">${n}</a>`);
-      if (links.length) document.getElementById('others').innerHTML = links.join(' · ');
-      if (rel.tag_name) document.getElementById('ver').textContent = rel.tag_name + ' · about 5 MB';
-    })
-    .catch(() => {});
+  // One click: point the big button at the file for this computer.
+  const ua = navigator.userAgent, b = document.getElementById('dl'), base = 'https://github.com/Git-Ganesh123/localheart/releases/latest/download/';
+  if (/Win/.test(ua)) { b.href = base + 'LocalHeart-Windows.exe'; b.textContent = 'Download for Windows'; }
+  else if (/Linux/.test(ua) && !/Android/.test(ua)) { b.href = base + 'LocalHeart-Linux.AppImage'; b.textContent = 'Download for Linux'; }
 </script>
 </body>
 </html>

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { api, type Hardware } from '../api';
+import { openUrl } from '@tauri-apps/plugin-opener';
+import { api, gb, type Hardware } from '../api';
 import { Heart } from '../components/Heart';
 import { IconTick } from '../components/Icons';
 import { useApp } from '../store';
@@ -34,6 +35,7 @@ export function Scan() {
   }, [hw, shown]);
 
   const fits = offers.filter((o) => o.fit !== 'big').length;
+  const rec = offers.find((o) => o.recommended);
   const rows = hw
     ? [
         { value: `${Math.round(hw.ramGb)} GB`, label: 'Memory' },
@@ -56,8 +58,18 @@ export function Scan() {
         {hw && shown >= 4 && (
           <div className="rise" style={{ display: 'flex', flexDirection: 'column', gap: 20, marginTop: 20 }}>
             <h2 style={{ fontSize: 30 }}>{fits > 0 ? `Great news. ${fits} AIs fit.` : 'Small but mighty.'}</h2>
-            <p className="muted">Your computer suits {TIER[hw.tier]} AIs.</p>
-            <button className="btn" style={{ alignSelf: 'flex-start' }} onClick={() => useApp.getState().go('pick')}>See them</button>
+            <p className="muted">Your computer suits {TIER[hw.tier]} AIs.{rec ? ` We picked ${rec.name}: ${rec.tagline.toLowerCase()}.` : ''}</p>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center' }}>
+              {rec ? (
+                <button className="btn" onClick={() => useApp.getState().getModel(rec, true)}>Get {rec.name} · {gb(rec.pick.size)} GB</button>
+              ) : null}
+              <button className={rec ? 'ghost' : 'btn'} style={{ height: 52 }} onClick={() => useApp.getState().go('pick')}>{rec ? 'See all' : 'See them'}</button>
+            </div>
+            {rec?.restrictive && (
+              <p className="muted" style={{ fontSize: 12 }}>
+                Getting it means you accept the {rec.license}. <a href="#" onClick={(e) => { e.preventDefault(); openUrl(rec.licenseUrl); }}>Read it</a>
+              </p>
+            )}
           </div>
         )}
       </div>

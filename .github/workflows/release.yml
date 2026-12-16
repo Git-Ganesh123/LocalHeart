@@ -38,6 +38,7 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf
       - run: npm ci
       - uses: tauri-apps/tauri-action@v0
+        id: tauri
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
@@ -46,3 +47,27 @@ jobs:
           releaseBody: "Download the file for your computer below. First time opening it? See https://git-ganesh123.github.io/localheart/#first-open"
           releaseDraft: false
           args: ${{ matrix.args }}
+      # Same files under fixed names, so one link always gets the newest:
+      # github.com/<owner>/<repo>/releases/latest/download/LocalHeart-Windows.exe
+      - name: Add one-click download names
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PATHS: ${{ steps.tauri.outputs.artifactPaths }}
+          VERSION: ${{ steps.tauri.outputs.appVersion }}
+        run: |
+          mkdir -p easy
+          echo "$PATHS" | jq -r '.[]' | while read -r f; do
+            f=$(cygpath -u "$f" 2>/dev/null || echo "$f")
+            case "$f" in
+              *aarch64*.dmg) n=LocalHeart-Mac-AppleChip.dmg ;;
+              *x64*.dmg) n=LocalHeart-Mac-Intel.dmg ;;
+              *-setup.exe) n=LocalHeart-Windows.exe ;;
+              *.AppImage) n=LocalHeart-Linux.AppImage ;;
+              *.deb) n=LocalHeart-Linux.deb ;;
+              *) continue ;;
+            esac
+            cp "$f" "easy/$n"
+          done
+          ls -la easy
+          gh release upload "v$VERSION" easy/* --clobber --repo "$GITHUB_REPOSITORY"

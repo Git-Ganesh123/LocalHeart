@@ -3,7 +3,13 @@
 <h1 align="center">LocalHeart</h1>
 <p align="center">Your own AI. On your computer.<br>Private. Free. Works offline.</p>
 
-<p align="center"><a href="https://git-ganesh123.github.io/localheart/"><b>⬇ Download LocalHeart</b></a> · Mac · Windows · Linux · about 5 MB</p>
+<p align="center">
+<a href="https://github.com/Git-Ganesh123/localheart/releases/latest/download/LocalHeart-Mac-AppleChip.dmg"><b>⬇ Mac (Apple chip)</b></a> &nbsp;·&nbsp;
+<a href="https://github.com/Git-Ganesh123/localheart/releases/latest/download/LocalHeart-Mac-Intel.dmg"><b>⬇ Mac (Intel)</b></a> &nbsp;·&nbsp;
+<a href="https://github.com/Git-Ganesh123/localheart/releases/latest/download/LocalHeart-Windows.exe"><b>⬇ Windows</b></a> &nbsp;·&nbsp;
+<a href="https://github.com/Git-Ganesh123/localheart/releases/latest/download/LocalHeart-Linux.AppImage"><b>⬇ Linux</b></a>
+<br><sub>Free · about 5 MB · nothing else to install · <a href="https://git-ganesh123.github.io/localheart/#first-open">first-time opening help</a></sub>
+</p>
 
 ---
 
@@ -25,8 +31,8 @@ LocalHeart lets anyone pick an AI, download it in one click and chat with it on 
 
 ## Install
 
-1. Go to the [download page](https://git-ganesh123.github.io/localheart/) (or [Releases](../../releases/latest)).
-2. Download the file for your computer and open it. Nothing else to install.
+1. Click the download for your computer at the top of this page.
+2. Open it. Nothing else to install.
 3. First time only, your computer asks before opening a free app. [Here's what to click](https://git-ganesh123.github.io/localheart/#first-open).
 
 ## For developers
