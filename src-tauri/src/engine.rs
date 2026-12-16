@@ -18,6 +18,8 @@ pub struct Engine {
     pub port: u16,
     pub model_id: String,
     pub ctx: u32,
+    /// Processor threads it runs with (fewer in eco mode).
+    pub threads: usize,
     pub last_used: Option<Instant>,
 }
 
@@ -60,7 +62,7 @@ impl Engine {
         self.last_used = Some(Instant::now());
         // Never let the chat memory push the model past what this computer can spare.
         let ctx = crate::catalog::safe_ctx(m.size, m.params, ctx, hw);
-        if self.alive() && self.model_id == m.id && self.ctx == ctx {
+        if self.alive() && self.model_id == m.id && self.ctx == ctx && self.threads == hw.threads {
             return Ok(self.port);
         }
         self.stop().await;
@@ -170,6 +172,7 @@ impl Engine {
         self.port = port;
         self.model_id = m.id.clone();
         self.ctx = ctx;
+        self.threads = hw.threads;
 
         // Wait until the model is loaded.
         let health = format!("http://127.0.0.1:{port}/health");

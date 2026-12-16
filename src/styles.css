@@ -411,3 +411,24 @@ input[type='range'] { width: 100%; accent-color: var(--ember); height: 24px; mar
 .teach .list li small { font-size: 11px; color: var(--faint); }
 .teach .list li button { color: var(--faint); padding: 6px; border-radius: 8px; flex: none; }
 .teach .list li button:hover { color: var(--text); background: var(--line); }
+
+/* Heart health */
+.hh { position: relative; }
+.hh-btn { display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 12px; border-radius: 999px; background: var(--surface); border: 1px solid var(--line); color: var(--soft); font-size: 12.5px; }
+.hh-btn:hover { background: var(--raised); }
+.hh-btn svg { transform-origin: 50% 55%; animation: beat 2.8s ease-in-out infinite; transition: filter 0.6s; }
+.hh-btn path { transition: fill 0.6s; }
+.hh-rest svg { animation: none; opacity: 0.55; }
+.hh-busy svg { animation-duration: 1.2s; }
+.hh-strained svg { animation-duration: 0.7s; }
+.hh-eco { font-family: var(--mono); font-size: 10.5px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--safe); padding: 2px 6px; border-radius: 6px; background: rgba(123, 224, 168, 0.1); }
+.hh-pop { position: absolute; right: 0; top: 40px; z-index: 20; width: 260px; padding: 16px; border-radius: 16px; background: var(--surface); border: 1px solid var(--line-2); box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45); display: flex; flex-direction: column; gap: 10px; }
+.hh-row { display: flex; justify-content: space-between; font-size: 13px; color: var(--muted); }
+.hh-row b { color: var(--text); font-weight: 500; }
+.hh-note { font-size: 12.5px; color: var(--muted); margin-top: 4px; line-height: 1.5; }
+@media (prefers-reduced-motion: reduce) { .hh-btn svg { animation: none; } }
+
+/* Old laptop rescue + too-big toggle */
+.rescue { display: flex; flex-direction: column; gap: 6px; padding: 16px 20px; border-radius: 16px; background: rgba(123, 224, 168, 0.06); border: 1px solid rgba(123, 224, 168, 0.18); font-size: 13.5px; color: var(--soft); max-width: 640px; }
+.rescue b { color: var(--safe); font-weight: 600; }
+.more-big { grid-column: 1 / -1; justify-self: center; margin: 8px 0 24px; }

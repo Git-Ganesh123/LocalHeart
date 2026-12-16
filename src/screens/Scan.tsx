@@ -58,12 +58,26 @@ export function Scan() {
         {hw && shown >= 4 && (
           <div className="rise" style={{ display: 'flex', flexDirection: 'column', gap: 20, marginTop: 20 }}>
             <h2 style={{ fontSize: 30 }}>{fits > 0 ? `Great news. ${fits} AIs fit.` : 'Small but mighty.'}</h2>
-            <p className="muted">Your computer suits {TIER[hw.tier]} AIs.{rec ? ` We picked ${rec.name}: ${rec.tagline.toLowerCase()}.` : ''}</p>
+            <p className="muted">
+              {fits === 0
+                ? 'Not enough free memory right now. Close a few apps, then check again.'
+                : hw.budgetGb < 2.5
+                  ? `Small AIs suit this computer. Good for quick answers and short notes.${rec ? ` We picked ${rec.name}.` : ''}`
+                  : `Your computer suits ${TIER[hw.tier]} AIs.${rec ? ` We picked ${rec.name}: ${rec.tagline.toLowerCase()}.` : ''}`}
+            </p>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center' }}>
               {rec ? (
                 <button className="btn" onClick={() => useApp.getState().getModel(rec, true)}>Get {rec.name} · {gb(rec.pick.size)} GB</button>
               ) : null}
-              <button className={rec ? 'ghost' : 'btn'} style={{ height: 52 }} onClick={() => useApp.getState().go('pick')}>{rec ? 'See all' : 'See them'}</button>
+              {fits === 0 ? (
+                <button className="btn" onClick={async () => {
+                  const h = await api.hardware();
+                  setHw(h);
+                  useApp.setState({ hardware: h });
+                  useApp.getState().refresh();
+                }}>Check again</button>
+              ) : null}
+              <button className={rec || fits === 0 ? 'ghost' : 'btn'} style={{ height: 52 }} onClick={() => useApp.getState().go('pick')}>{rec ? 'See all' : 'See them'}</button>
             </div>
             {rec?.restrictive && (
               <p className="muted" style={{ fontSize: 12 }}>

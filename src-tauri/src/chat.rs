@@ -124,7 +124,8 @@ pub async fn send(
     }
 
     // First chat ever: fetch the engine.
-    let hw = state.hardware();
+    let hw = state.run_hw();
+    let eco = state.eco();
     let bin = match engine::installed(&state.data) {
         Some(b) => b,
         None => {
@@ -166,7 +167,8 @@ pub async fn send(
     state.engine_pid.store(eng.pid(), Ordering::Relaxed);
     // The engine may run with less chat memory than asked, to protect the computer.
     let ctx = eng.ctx;
-    let max_tokens = p.max_tokens.min(ctx / 2);
+    // Eco mode keeps answers shorter so the processor rests sooner.
+    let max_tokens = p.max_tokens.min(ctx / 2).min(if eco { 400 } else { u32::MAX });
     // Roughly 3 characters a token; keep room for the reply and the instructions.
     let mut room = ctx.saturating_sub(max_tokens + 400) as usize * 3;
     db::touch_model(&state.db(), &model.id);

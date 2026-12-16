@@ -89,6 +89,18 @@ export interface Settings {
   onboarded: boolean;
   engineReady: boolean;
   version: string;
+  eco: 'auto' | 'on' | 'off';
+}
+
+export interface Vitals {
+  level: 'rest' | 'calm' | 'busy' | 'strained';
+  aiGb: number;
+  cpu: number;
+  freeGb: number;
+  onBattery: boolean;
+  battery: number | null;
+  hot: boolean;
+  eco: boolean;
 }
 
 export interface Conversation { id: string; title: string; modelId: string | null; updatedAt: number }
@@ -121,6 +133,8 @@ export const api = {
   },
   warmUp: (id: string) => invoke<void>('warm_up', { id }),
   stop: () => invoke<void>('stop_reply'),
+  vitals: () => invoke<Vitals>('get_vitals'),
+  setEco: (mode: 'auto' | 'on' | 'off') => invoke<void>('set_eco', { mode }),
   checkUpdate: () => invoke<string | null>('check_update'),
   getAbout: () => invoke<About>('get_about'),
   setAbout: (about: About) => invoke<About>('set_about', { about }),

@@ -31,6 +31,9 @@ const SLIDERS: { key: 'creativity' | 'length' | 'memory'; label: string; ends: [
   },
 ];
 
+const ECO: ['auto' | 'on' | 'off', string][] = [['auto', 'Auto'], ['on', 'Always'], ['off', 'Off']];
+const ECO_SAY = { auto: 'On battery or when hot', on: 'Always on', off: 'Off' };
+
 const AGES = [['under10', 'Under 10'], ['10to12', '10 to 12'], ['13to15', '13 to 15']];
 
 export function Tune() {
@@ -86,6 +89,17 @@ export function Tune() {
             <p className="hint" style={{ color: 'var(--soft)' }}>{s.say[t[s.key]]}</p>
           </div>
         ))}
+
+      <div className="field">
+        <div className="row"><span style={{ fontWeight: 600 }}>Eco</span><span className="val">{ECO_SAY[settings.eco]}</span></div>
+        <div className="chips" role="group" aria-label="Eco">
+          {ECO.map(([id, label]) => (
+            <button key={id} className={`chip ${settings.eco === id ? 'on' : ''}`} aria-pressed={settings.eco === id}
+              onClick={async () => { await api.setEco(id); await refresh(); }}>{label}</button>
+          ))}
+        </div>
+        <p className="hint" style={{ color: 'var(--soft)' }}>Half the processor and shorter answers. Cooler, quieter, longer battery.</p>
+      </div>
 
       <button className={`switch-row ${fam ? 'on' : ''}`} role="switch" aria-checked={fam}
         onClick={() => { setPinFor(pinFor ? null : fam ? 'off' : 'on'); setPinError(''); setPin(''); }}>

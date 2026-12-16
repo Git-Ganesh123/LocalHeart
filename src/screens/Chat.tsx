@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { api } from '../api';
 import { Heart } from '../components/Heart';
+import { HeartHealth } from '../components/HeartHealth';
 import { IconChevron, IconLock, IconStop, IconUp } from '../components/Icons';
 import { Markdown } from '../components/Markdown';
 import { FunFact } from '../components/FunFact';
@@ -96,7 +97,10 @@ export function Chat() {
           <span className="mono muted" style={{ fontWeight: 400, fontSize: 12 }}>{model.real}</span>
           <IconChevron />
         </button>
-        <span className="private"><IconLock />Stays on this computer</span>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+          <HeartHealth color={model.color} busy={!!busy} />
+          <span className="private"><IconLock />Stays on this computer</span>
+        </div>
       </header>
 
       <div className="thread scroll">

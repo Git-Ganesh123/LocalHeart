@@ -26,6 +26,7 @@ export function Pick() {
   const [searching, setSearching] = useState(false);
   const [picked, setPicked] = useState<string | null>(null);
   const [accepted, setAccepted] = useState(false);
+  const [showBig, setShowBig] = useState(false);
 
   const mineFor = (o: Offer): LocalModel | undefined =>
     models.find((m) => m.repo === o.repo && (m.catalogId === o.id || m.file === o.pick.file));
@@ -40,6 +41,12 @@ export function Pick() {
 
   // Downloaded models that aren't in the catalogue (from search).
   const extras = filter === 'mine' && !results ? models.filter((m) => !offers.some((o) => mineFor(o)?.id === m.id)) : [];
+
+  // Too-big brains wait behind a button, so the list stays short.
+  const fits = list.filter((o) => o.fit !== 'big' || mineFor(o));
+  const bigs = list.filter((o) => o.fit === 'big' && !mineFor(o));
+  const shown = showBig ? [...fits, ...bigs] : fits;
+  const rescue = !!hardware && !results && filter === 'foryou' && (hardware.budgetGb < 2.5 || !offers.some((o) => o.fit === 'great'));
 
   const sel = list.find((o) => o.id === (picked ?? list.find((x) => x.recommended)?.id));
   const mine = sel && mineFor(sel);
@@ -105,14 +112,21 @@ export function Pick() {
         </div>
       )}
 
+      {rescue && (
+        <div className="rescue rise">
+          <b>Older computer? Still works.</b>
+          <span>Small brains fit here. Good for quick answers, short notes and rewording. Not for long essays, hard maths or big code.</span>
+        </div>
+      )}
+
       <div className="grid">
-        {list.map((o, i) => {
+        {shown.map((o, i) => {
           const m = mineFor(o);
           return (
             <button
               key={o.id}
               className={`card rise ${sel?.id === o.id ? 'on' : ''}`}
-              style={{ animationDelay: `${0.05 + i * 0.04}s` }}
+              style={{ animationDelay: `${0.05 + Math.min(i, 12) * 0.04}s` }}
               disabled={o.fit === 'big' && !m}
               aria-pressed={sel?.id === o.id}
               onClick={() => { setPicked(o.id); setAccepted(false); }}
@@ -141,6 +155,11 @@ export function Pick() {
             <div className="foot"><span>{m.quant}</span><span>{gb(m.size)} GB</span></div>
           </button>
         ))}
+        {bigs.length > 0 && (
+          <button className="ghost more-big" onClick={() => setShowBig(!showBig)}>
+            {showBig ? 'Hide the too-big ones' : `Show ${bigs.length} too big for this computer`}
+          </button>
+        )}
         {list.length === 0 && extras.length === 0 && (
           <p className="empty" style={{ gridColumn: '1 / -1' }}>
             {results ? 'Nothing found. Try another word.' : filter === 'mine' ? 'No brains yet. Pick one to get started.' : 'Nothing here yet.'}

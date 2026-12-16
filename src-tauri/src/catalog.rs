@@ -33,6 +33,12 @@ pub struct Model {
     #[serde(default)]
     pub family: bool,
     pub params: f64,
+    /// For "mixture of experts" models: billions used per word (speed), if less than params.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub active_params: Option<f64>,
+    /// How good it is overall, for picking the top pick (higher is better).
+    #[serde(default)]
+    pub rank: f64,
     pub license: String,
     pub license_url: String,
     pub restrictive: bool,
@@ -117,6 +123,12 @@ pub fn safe_ctx(size: u64, params: f64, wanted: u32, hw: &Hardware) -> u32 {
         .unwrap_or(2048)
 }
 
+/// The part of the file read for each word, in GB (smaller for mixture-of-experts models).
+pub fn read_gb(m: &Model, size: u64) -> f64 {
+    let share = m.active_params.map(|a| (a / m.params).clamp(0.05, 1.0)).unwrap_or(1.0);
+    size as f64 / 1e9 * share
+}
+
 const ORDER: &[&str] = &["Q6_K", "Q5_K_M", "Q4_K_M", "Q3_K_M"];
 
 /// Highest quality file that runs great; else the smallest that runs at all.
@@ -130,7 +142,7 @@ pub fn pick(m: &Model, hw: &Hardware, _ctx: u32) -> (FileOpt, &'static str) {
         opts = m.files.iter().collect();
     }
     for f in &opts {
-        if fit(need_gb(f.size, m.params, ctx), f.size as f64 / 1e9, hw) == "great" {
+        if fit(need_gb(f.size, m.params, ctx), read_gb(m, f.size), hw) == "great" {
             return ((*f).clone(), "great");
         }
     }
@@ -139,7 +151,7 @@ pub fn pick(m: &Model, hw: &Hardware, _ctx: u32) -> (FileOpt, &'static str) {
         (*smallest).clone(),
         fit(
             need_gb(smallest.size, m.params, ctx),
-            smallest.size as f64 / 1e9,
+            read_gb(m, smallest.size),
             hw,
         ),
     )
@@ -153,7 +165,7 @@ pub fn offers(models: Vec<Model>, hw: &Hardware, ctx: u32) -> Vec<Offer> {
             let (pick, fit) = pick(&m, hw, ctx);
             let need = need_gb(pick.size, m.params, FIT_CTX);
             Offer {
-                words_per_sec: words_per_sec(pick.size as f64 / 1e9, hw),
+                words_per_sec: words_per_sec(read_gb(&m, pick.size), hw),
                 need_gb: (need * 10.0).round() / 10.0,
                 model: m,
                 pick,
@@ -162,15 +174,24 @@ pub fn offers(models: Vec<Model>, hw: &Hardware, ctx: u32) -> Vec<Offer> {
             }
         })
         .collect();
-    // Recommend the biggest general-purpose curated brain that still runs great.
-    if let Some(best) = out
-        .iter_mut()
-        .filter(|o| {
-            o.model.curated && o.fit == "great" && o.model.good_for.iter().any(|g| g == "chat")
-        })
-        .max_by(|a, b| a.model.params.total_cmp(&b.model.params))
-    {
-        best.recommended = true;
+    // Recommend the best general-purpose curated brain that still runs great.
+    // Old laptops with nothing "great" get the best one that runs okay.
+    for want in ["great", "ok"] {
+        if let Some(best) = out
+            .iter_mut()
+            .filter(|o| {
+                o.model.curated && o.fit == want && o.model.good_for.iter().any(|g| g == "chat")
+            })
+            .max_by(|a, b| {
+                a.model
+                    .rank
+                    .total_cmp(&b.model.rank)
+                    .then(a.model.params.total_cmp(&b.model.params))
+            })
+        {
+            best.recommended = true;
+            break;
+        }
     }
     out
 }
@@ -373,6 +394,8 @@ fn to_model(h: HfHit, files: Vec<HfFile>) -> Option<Model> {
         good_for: vec![],
         family: false,
         params,
+        active_params: None,
+        rank: 0.0,
         restrictive: !OPEN_LICENSES.contains(&license.as_str()),
         license_url: format!("https://huggingface.co/{}", h.id),
         license,
@@ -539,6 +562,22 @@ mod tests {
         h.speed_gbs = 25.0;
         assert_eq!(pick(&by_id("atlas"), &h, 8192).1, "big");
         assert_eq!(pick(&by_id("spark"), &h, 8192).1, "great");
+    }
+
+    /// Old laptop rescue: a 4 GB processor-only machine still gets an
+    /// honest, tiny pick and nothing that would choke it.
+    #[test]
+    fn old_laptop_gets_a_tiny_pick() {
+        let mut h = hw(crate::hardware::budget(6.0, 3.0, false, None));
+        h.ram_gb = 6.0;
+        h.backend = "cpu".into();
+        h.speed_gbs = 12.0;
+        let offers = offers(bundled(), &h, 4096);
+        let rec = offers.iter().find(|o| o.recommended).expect("a pick");
+        assert!(rec.model.params <= 1.0, "{}", rec.model.name);
+        for o in offers.iter().filter(|o| o.fit != "big") {
+            assert!(o.need_gb <= h.budget_gb, "{} needs {}", o.model.name, o.need_gb);
+        }
     }
 
     #[test]

@@ -10,6 +10,7 @@ mod hardware;
 mod net;
 mod settings;
 mod teach;
+mod vitals;
 
 use catalog::{Model, Offer};
 use db::{Conversation, LocalModel, Message};
@@ -40,6 +41,8 @@ pub struct AppState {
     pub engine_pid: std::sync::atomic::AtomicU32,
     /// Set when the memory guard had to stop the engine.
     pub guard_tripped: AtomicBool,
+    /// Last power reading (on battery, battery %, hot) and when it was taken.
+    power: Mutex<Option<((bool, Option<u8>, bool), std::time::Instant)>>,
 }
 
 impl AppState {
@@ -50,6 +53,41 @@ impl AppState {
         let mut hw = self.hw.lock().unwrap();
         hw.get_or_insert_with(|| hardware::probe(&self.data))
             .clone()
+    }
+    /// Battery and heat, re-read at most every 20 seconds.
+    pub fn power(&self) -> (bool, Option<u8>, bool) {
+        let mut p = self.power.lock().unwrap();
+        match *p {
+            Some((v, at)) if at.elapsed() < Duration::from_secs(20) => v,
+            _ => {
+                let v = vitals::power();
+                *p = Some((v, std::time::Instant::now()));
+                v
+            }
+        }
+    }
+    /// "auto" (on battery or hot), "on" or "off".
+    pub fn eco_setting(&self) -> String {
+        db::get(&self.db(), "eco").unwrap_or_else(|| "auto".into())
+    }
+    pub fn eco(&self) -> bool {
+        match self.eco_setting().as_str() {
+            "on" => true,
+            "off" => false,
+            _ => {
+                let (battery, _, hot) = self.power();
+                battery || hot
+            }
+        }
+    }
+    /// The hardware as the engine should use it right now: half the
+    /// processor in eco mode, so the fan stays quiet and the battery lasts.
+    pub fn run_hw(&self) -> Hardware {
+        let mut hw = self.hardware();
+        if self.eco() {
+            hw.threads = (hw.threads / 2).max(1);
+        }
+        hw
     }
     pub fn tune(&self) -> Tune {
         db::get(&self.db(), "tune").unwrap_or_default()
@@ -157,7 +195,7 @@ async fn warm_up(state: State<'_, AppState>, id: String) -> Res<()> {
     }
     let bin = get_engine(&state, |_| {}).await?;
     let ctx = state.tune().params().ctx;
-    let hw = state.hardware();
+    let hw = state.run_hw();
     let mut eng = state.engine.lock().await;
     eng.ensure(&bin, &m, ctx, &hw, &state.local).await?;
     state.engine_pid.store(eng.pid(), Ordering::Relaxed);
@@ -207,12 +245,14 @@ struct Settings {
     onboarded: bool,
     engine_ready: bool,
     version: String,
+    eco: String,
 }
 
 #[tauri::command]
 fn get_settings(state: State<'_, AppState>) -> Settings {
     let tune = state.tune();
     let fam = state.family();
+    let eco = state.eco_setting();
     let db = state.db();
     Settings {
         params: tune.params(),
@@ -228,7 +268,34 @@ fn get_settings(state: State<'_, AppState>) -> Settings {
         onboarded: db::get(&db, "onboarded").unwrap_or(false),
         engine_ready: engine::installed(&state.data).is_some(),
         version: env!("CARGO_PKG_VERSION").into(),
+        eco,
     }
+}
+
+#[tauri::command]
+fn set_eco(state: State<'_, AppState>, mode: String) -> Res<()> {
+    if !["auto", "on", "off"].contains(&mode.as_str()) {
+        return Err("Unknown eco mode.".into());
+    }
+    db::set(&state.db(), "eco", &mode).map_err(err)
+}
+
+/// How hard the AI is working the computer, for the heart in the chat header.
+#[tauri::command]
+async fn get_vitals(state: State<'_, AppState>) -> Res<vitals::Vitals> {
+    let pid = state.engine_pid.load(Ordering::Relaxed);
+    let (on_battery, battery, hot) = state.power();
+    let eco = state.eco();
+    let mut v = tauri::async_runtime::spawn_blocking(move || {
+        vitals::read(pid, hardware::pressure())
+    })
+    .await
+    .map_err(err)?;
+    v.on_battery = on_battery;
+    v.battery = battery;
+    v.hot = hot;
+    v.eco = eco;
+    Ok(v)
 }
 
 #[tauri::command]
@@ -434,6 +501,7 @@ pub fn run() {
                 engine_pct: std::sync::atomic::AtomicU32::new(0),
                 engine_pid: std::sync::atomic::AtomicU32::new(0),
                 guard_tripped: AtomicBool::new(false),
+                power: Mutex::new(None),
             });
 
             // Memory guard: if the computer runs short of memory while the AI is
@@ -527,6 +595,8 @@ pub fn run() {
             list_docs,
             add_docs,
             remove_doc,
+            set_eco,
+            get_vitals,
         ])
         .run(tauri::generate_context!())
         .expect("error while running LocalHeart");
