@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LocalHeart · Your own AI, on your computer</title>
+<meta name="description" content="Free, private AI that runs on your own computer. Download for Mac, Windows or Linux.">
+<link rel="icon" href="icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;600&family=Geist+Mono&display=swap">
+<style>
+  :root { --night:#0B0C0F; --text:#F2F1EE; --muted:#9EA1AA; --line:#23262E; --ember:#FF7A3D; --glow:#FFB36B; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--night); color: var(--text); font: 16px/1.6 Geist, system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+  main { max-width: 720px; margin: 0 auto; padding: 120px 24px 80px; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 40px; }
+  img.heart { width: 132px; filter: drop-shadow(0 0 40px rgba(255,122,61,.45)); animation: beat 2.4s ease-in-out infinite; }
+  @keyframes beat { 0%,100% { transform: scale(1) } 14% { transform: scale(1.055) } 26% { transform: scale(.995) } 38% { transform: scale(1.035) } 55% { transform: scale(1) } }
+  h1 { margin: 0; font-size: clamp(40px, 8vw, 64px); line-height: 1.02; letter-spacing: -.04em; font-weight: 600; }
+  h1 span { color: #FF8F5A; }
+  .lead { margin: 16px 0 0; color: var(--muted); font-size: 18px; }
+  .btn { display: inline-flex; align-items: center; gap: 10px; height: 58px; padding: 0 32px; border-radius: 999px; background: var(--ember); color: #160A03; font-weight: 600; font-size: 17px; text-decoration: none; transition: transform .15s, box-shadow .2s; }
+  .btn:hover { transform: translateY(-1px); box-shadow: 0 12px 36px rgba(255,122,61,.35); }
+  .others { color: var(--muted); font-size: 14px; }
+  .others a { color: var(--muted); }
+  .others a:hover { color: var(--text); }
+  .mono { font-family: 'Geist Mono', monospace; font-size: 12px; color: #6B6F79; }
+  section { width: 100%; text-align: left; border-top: 1px solid var(--line); padding-top: 40px; }
+  h2 { font-size: 22px; letter-spacing: -.02em; margin: 0 0 20px; font-weight: 600; }
+  details { border: 1px solid var(--line); border-radius: 16px; padding: 16px 20px; margin-bottom: 10px; }
+  summary { cursor: pointer; font-weight: 600; }
+  ol { margin: 12px 0 0; padding-left: 20px; color: #C9CBD1; }
+  li { margin: 4px 0; }
+  code { font-family: 'Geist Mono', monospace; font-size: 13px; background: #16181E; padding: 2px 6px; border-radius: 6px; }
+  footer { color: #6B6F79; font-size: 13px; }
+  footer a { color: var(--muted); }
+</style>
+</head>
+<body>
+<main>
+  <img class="heart" src="icon.png" alt="">
+  <div>
+    <h1>Your own AI.<br><span>On your computer.</span></h1>
+    <p class="lead">Private. Free. Works offline.</p>
+  </div>
+
+  <a id="dl" class="btn" href="https://github.com/Git-Ganesh123/localheart/releases/latest">Download</a>
+  <p class="others" id="others">
+    <a href="https://github.com/Git-Ganesh123/localheart/releases/latest">Mac, Windows and Linux</a>
+  </p>
+  <p class="mono" id="ver"></p>
+
+  <section id="first-open">
+    <h2>First time opening it</h2>
+    <p class="others" style="margin:0 0 20px">LocalHeart is free, so it isn't signed by Apple or Microsoft yet. Your computer will ask once. That's normal.</p>
+    <details open>
+      <summary>Mac</summary>
+      <ol>
+        <li>Open the <b>.dmg</b> and drag LocalHeart into Applications.</li>
+        <li>Open LocalHeart. When it says it can't verify the app, click <b>Done</b>.</li>
+        <li>Open <b>System Settings → Privacy &amp; Security</b>, scroll down, click <b>Open Anyway</b>.</li>
+      </ol>
+    </details>
+    <details>
+      <summary>Windows</summary>
+      <ol>
+        <li>Run the <b>setup.exe</b>.</li>
+        <li>If a blue window says “Windows protected your PC”, click <b>More info → Run anyway</b>.</li>
+      </ol>
+    </details>
+    <details>
+      <summary>Linux</summary>
+      <ol>
+        <li>Ubuntu or Debian: open the <b>.deb</b> to install.</li>
+        <li>Anywhere else: download the <b>.AppImage</b>, right-click → Properties → allow running, then open it.</li>
+      </ol>
+    </details>
+  </section>
+
+  <footer>Open source · <a href="https://github.com/Git-Ganesh123/localheart">GitHub</a> · MIT · by Ganesh</footer>
+</main>
+<script>
+  // Point the big button at the right file for this computer.
+  const ua = navigator.userAgent;
+  const os = /Mac/.test(ua) ? 'mac' : /Win/.test(ua) ? 'win' : /Linux/.test(ua) ? 'linux' : '';
+  const label = { mac: 'Download for Mac', win: 'Download for Windows', linux: 'Download for Linux' }[os];
+  if (label) document.getElementById('dl').textContent = label;
+  fetch('https://api.github.com/repos/Git-Ganesh123/localheart/releases/latest')
+    .then((r) => r.json())
+    .then(async (rel) => {
+      const files = rel.assets || [];
+      const find = (re) => files.find((a) => re.test(a.name));
+      let mac = find(/aarch64\.dmg$/);
+      // Intel Macs report no arm64 hint; offer both on the page.
+      if (navigator.userAgentData) {
+        const h = await navigator.userAgentData.getHighEntropyValues(['architecture']).catch(() => ({}));
+        if (h.architecture === 'x86') mac = find(/x64\.dmg$/) || mac;
+      }
+      const pick = { mac, win: find(/setup\.exe$/), linux: find(/\.AppImage$/) }[os];
+      if (pick) document.getElementById('dl').href = pick.browser_download_url;
+      const links = [
+        ['Mac (Apple chip)', find(/aarch64\.dmg$/)], ['Mac (Intel)', find(/x64\.dmg$/)],
+        ['Windows', find(/setup\.exe$/)], ['Linux .deb', find(/\.deb$/)], ['Linux AppImage', find(/\.AppImage$/)],
+      ].filter(([, a]) => a).map(([n, a]) => `<a href="${a.browser_download_url}">${n}</a>`);
+      if (links.length) document.getElementById('others').innerHTML = links.join(' · ');
+      if (rel.tag_name) document.getElementById('ver').textContent = rel.tag_name + ' · about 5 MB';
+    })
+    .catch(() => {});
+</script>
+</body>
+</html>

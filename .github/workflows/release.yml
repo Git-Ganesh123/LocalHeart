@@ -43,6 +43,6 @@ jobs:
         with:
           tagName: v__VERSION__
           releaseName: LocalHeart v__VERSION__
-          releaseBody: Download the file for your computer below.
-          releaseDraft: true
+          releaseBody: "Download the file for your computer below. First time opening it? See https://git-ganesh123.github.io/localheart/#first-open"
+          releaseDraft: false
           args: ${{ matrix.args }}

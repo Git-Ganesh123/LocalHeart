@@ -3,6 +3,8 @@
 <h1 align="center">LocalHeart</h1>
 <p align="center">Your own AI. On your computer.<br>Private. Free. Works offline.</p>
 
+<p align="center"><a href="https://git-ganesh123.github.io/localheart/"><b>⬇ Download LocalHeart</b></a> · Mac · Windows · Linux · about 5 MB</p>
+
 ---
 
 <p align="center"><img src="docs/screenshots/welcome.png" width="720" alt="LocalHeart welcome screen"></p>
@@ -21,13 +23,15 @@ LocalHeart lets anyone pick an AI, download it in one click and chat with it on 
 <img src="docs/screenshots/tune.png" width="32%" alt="Tune settings">
 </p>
 
-## Download
+## Install
 
-Get the latest build for Windows, macOS or Linux from [Releases](../../releases).
+1. Go to the [download page](https://git-ganesh123.github.io/localheart/) (or [Releases](../../releases/latest)).
+2. Download the file for your computer and open it. Nothing else to install.
+3. First time only, your computer asks before opening a free app. [Here's what to click](https://git-ganesh123.github.io/localheart/#first-open).
 
-## Build it yourself
+## For developers
 
-You need [Node 20+](https://nodejs.org), [Rust](https://rustup.rs) and the [Tauri prerequisites](https://tauri.app/start/prerequisites/).
+Only needed to change the code. You need [Node 20+](https://nodejs.org), [Rust](https://rustup.rs) and the [Tauri prerequisites](https://tauri.app/start/prerequisites/).
 
 ```sh
 npm install
