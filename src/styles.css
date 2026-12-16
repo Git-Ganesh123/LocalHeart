@@ -296,3 +296,5 @@ input[type='range'] { width: 100%; accent-color: var(--ember); height: 24px; mar
 .fact-line .label { font-family: var(--mono, 'Geist Mono Variable', monospace); font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--glow); opacity: 0.7; }
 .fact-line p { font-size: 14px; line-height: 1.6; color: var(--muted); min-height: 2lh; transition: opacity 0.45s ease, transform 0.45s var(--ease); }
 .error-row { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+.icon-btn.update { position: relative; color: var(--glow); }
+.icon-btn.update i { position: absolute; top: 9px; right: 9px; width: 7px; height: 7px; border-radius: 50%; background: var(--ember); box-shadow: 0 0 10px var(--ember); animation: beat 2.4s ease-in-out infinite; }

@@ -253,7 +253,9 @@ fn candidates(releases: &[Release], hw: &Hardware) -> Vec<Candidate> {
     let mut out = vec![];
     for rel in releases.iter().filter(|r| !r.draft) {
         for parts in wanted(hw) {
-            let Some(asset) = find(&rel.assets, &parts) else { continue };
+            let Some(asset) = find(&rel.assets, &parts) else {
+                continue;
+            };
             let mut files = vec![asset.clone()];
             // NVIDIA builds on Windows need the CUDA runtime next to them.
             if asset.name.contains("cuda") {
@@ -272,7 +274,10 @@ fn candidates(releases: &[Release], hw: &Hardware) -> Vec<Candidate> {
                     None => continue,
                 }
             }
-            out.push(Candidate { tag: rel.tag_name.clone(), files });
+            out.push(Candidate {
+                tag: rel.tag_name.clone(),
+                files,
+            });
             break;
         }
         if out.len() >= 3 {
@@ -468,7 +473,11 @@ mod tests {
             draft: false,
             assets: pre_assets
                 .iter()
-                .map(|n| Asset { name: n.to_string(), browser_download_url: String::new(), size: 1 })
+                .map(|n| Asset {
+                    name: n.to_string(),
+                    browser_download_url: String::new(),
+                    size: 1,
+                })
                 .collect(),
         }
     }
@@ -485,8 +494,17 @@ mod tests {
     fn skips_releases_without_our_file() {
         // A tagged release with only source files, then a nightly build.
         let rels = vec![
-            rel("v0.7.0", &["source.zip", "source.tar.gz", "llama.cpp-v0.7.0.tar.gz"]),
-            rel("b12939", &["llama-b12939-bin-macos-arm64.tar.gz", "llama-b12939-bin-macos-x64.tar.gz"]),
+            rel(
+                "v0.7.0",
+                &["source.zip", "source.tar.gz", "llama.cpp-v0.7.0.tar.gz"],
+            ),
+            rel(
+                "b12939",
+                &[
+                    "llama-b12939-bin-macos-arm64.tar.gz",
+                    "llama-b12939-bin-macos-x64.tar.gz",
+                ],
+            ),
         ];
         let c = candidates(&rels, &mac());
         assert_eq!(c[0].tag, "b12939");
@@ -506,12 +524,16 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
         // Behind a TLS-inspecting proxy, trust its CA too.
         let mut b = reqwest::Client::builder().user_agent("LocalHeart-test");
-        if let Ok(pem) = std::env::var("EXTRA_CA").and_then(|p| std::fs::read(p).map_err(|_| std::env::VarError::NotPresent)) {
+        if let Ok(pem) = std::env::var("EXTRA_CA")
+            .and_then(|p| std::fs::read(p).map_err(|_| std::env::VarError::NotPresent))
+        {
             for c in reqwest::Certificate::from_pem_bundle(&pem).unwrap() {
                 b = b.add_root_certificate(c);
             }
         }
-        let bin = install(&b.build().unwrap(), &dir, &hw, |_| {}).await.unwrap();
+        let bin = install(&b.build().unwrap(), &dir, &hw, |_| {})
+            .await
+            .unwrap();
         assert!(bin.exists());
         assert_eq!(installed(&dir).unwrap(), bin);
     }

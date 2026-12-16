@@ -358,7 +358,14 @@ async fn fetch(
 
     let _ = app.emit(
         "download",
-        Progress { id: m.id.clone(), status: "downloading".into(), done, total: m.size, speed: 0, message: None },
+        Progress {
+            id: m.id.clone(),
+            status: "downloading".into(),
+            done,
+            total: m.size,
+            speed: 0,
+            message: None,
+        },
     );
     let mut stream = resp.bytes_stream();
     let (mut last, mut last_done) = (Instant::now(), done);

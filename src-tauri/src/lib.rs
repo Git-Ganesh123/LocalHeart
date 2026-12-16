@@ -67,7 +67,9 @@ pub async fn get_engine(state: &AppState, progress: impl Fn(f32)) -> Res<PathBuf
     }
     state.engine_pct.store(0, Ordering::Relaxed);
     engine::install(&state.http, &state.data, &state.hardware(), |p| {
-        state.engine_pct.store((p * 1000.0) as u32, Ordering::Relaxed);
+        state
+            .engine_pct
+            .store((p * 1000.0) as u32, Ordering::Relaxed);
         progress(p)
     })
     .await
@@ -152,7 +154,9 @@ async fn warm_up(state: State<'_, AppState>, id: String) -> Res<()> {
     let ctx = state.tune().params().ctx;
     let hw = state.hardware();
     let mut eng = state.engine.lock().await;
-    eng.ensure(&bin, &m, ctx, &hw, &state.local).await.map(|_| ())
+    eng.ensure(&bin, &m, ctx, &hw, &state.local)
+        .await
+        .map(|_| ())
 }
 
 #[tauri::command]
@@ -300,6 +304,33 @@ async fn clear_all_data(state: State<'_, AppState>, pin: Option<String>) -> Res<
     Ok(())
 }
 
+/// A newer LocalHeart on GitHub, if there is one. Quietly nothing when offline.
+#[tauri::command]
+async fn check_update(state: State<'_, AppState>) -> Res<Option<String>> {
+    #[derive(serde::Deserialize)]
+    struct Rel {
+        tag_name: String,
+    }
+    let Ok(r) = net::get(
+        &state.http,
+        "https://api.github.com/repos/Git-Ganesh123/localheart/releases/latest",
+    )
+    .await
+    else {
+        return Ok(None);
+    };
+    let Ok(rel) = r.json::<Rel>().await else {
+        return Ok(None);
+    };
+    let latest = rel.tag_name.trim_start_matches('v').to_string();
+    Ok(newer(&latest, env!("CARGO_PKG_VERSION")).then_some(latest))
+}
+
+fn newer(a: &str, b: &str) -> bool {
+    let p = |v: &str| -> Vec<u32> { v.split('.').map(|x| x.parse().unwrap_or(0)).collect() };
+    p(a) > p(b)
+}
+
 #[tauri::command]
 fn diagnostics(state: State<'_, AppState>) -> String {
     let hw = state.hardware();
@@ -384,6 +415,7 @@ pub fn run() {
             family_off,
             clear_all_data,
             diagnostics,
+            check_update,
         ])
         .run(tauri::generate_context!())
         .expect("error while running LocalHeart");

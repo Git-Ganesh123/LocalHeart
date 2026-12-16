@@ -105,6 +105,7 @@ export const api = {
   },
   warmUp: (id: string) => invoke<void>('warm_up', { id }),
   stop: () => invoke<void>('stop_reply'),
+  checkUpdate: () => invoke<string | null>('check_update'),
   conversations: () => invoke<Conversation[]>('list_conversations'),
   messages: (id: string) => invoke<Message[]>('get_messages', { id }),
   deleteConversation: (id: string) => invoke<void>('delete_conversation', { id }),

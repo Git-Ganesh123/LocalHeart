@@ -6,6 +6,12 @@
   "license": "MIT",
   "type": "module",
   "scripts": {
+    "app": "tauri dev",
+    "preapp": "node scripts/doctor.mjs",
+    "doctor": "node scripts/doctor.mjs",
+    "setup": "node -e \"require('child_process').execSync(process.platform==='win32'?'powershell -ExecutionPolicy Bypass -File scripts\\\\setup.ps1':'./scripts/setup.sh',{stdio:'inherit'})\"",
+    "installers": "tauri build",
+    "test": "cd src-tauri && cargo test",
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "typecheck": "tsc --noEmit",

@@ -37,16 +37,12 @@ LocalHeart lets anyone pick an AI, download it in one click and chat with it on 
 
 ## For developers
 
-Only needed to change the code. You need [Node 20+](https://nodejs.org), [Rust](https://rustup.rs) and the [Tauri prerequisites](https://tauri.app/start/prerequisites/).
-
 ```sh
-npm install
-npm run tauri dev      # run
-npm run tauri build    # installers in src-tauri/target/release/bundle
-cd src-tauri && cargo test
+./scripts/setup.sh    # Mac/Linux, one time (Windows: scripts\setup.ps1)
+npm run app
 ```
 
-On first chat the app downloads the matching [llama.cpp](https://github.com/ggml-org/llama.cpp) engine from its official releases. To use your own build, set `LOCALHEART_LLAMA_SERVER=/path/to/llama-server`.
+Or open it in a [Codespace](https://codespaces.new/Git-Ganesh123/localheart) with nothing to install. See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## How it fits together
 
