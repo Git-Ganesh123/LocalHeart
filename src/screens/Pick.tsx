@@ -3,6 +3,7 @@ import { useMemo, useState } from 'react';
 import { api, errorText, gb, type LocalModel, type Offer } from '../api';
 import { Heart } from '../components/Heart';
 import { ModelInfo } from '../components/ModelInfo';
+import { ImportSheet, ShareSheet } from '../components/Share';
 import { IconDown, IconSearch } from '../components/Icons';
 import { useApp } from '../store';
 
@@ -27,6 +28,7 @@ export function Pick() {
   const [picked, setPicked] = useState<string | null>(null);
   const [accepted, setAccepted] = useState(false);
   const [showBig, setShowBig] = useState(false);
+  const [sheet, setSheet] = useState<null | 'share' | 'import'>(null);
 
   const mineFor = (o: Offer): LocalModel | undefined =>
     models.find((m) => m.repo === o.repo && (m.catalogId === o.id || m.file === o.pick.file));
@@ -86,6 +88,8 @@ export function Pick() {
           <h1>Pick a brain</h1>
           <p className="muted">Matched to your computer.</p>
         </div>
+        <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
+        <button className="ghost" style={{ height: 44 }} onClick={() => setSheet('import')}>Open shared</button>
         {!settings?.family && (
           <label className="search">
             <IconSearch />
@@ -98,6 +102,7 @@ export function Pick() {
             />
           </label>
         )}
+        </div>
       </div>
 
       {results ? (
@@ -182,6 +187,7 @@ export function Pick() {
           </div>
           <div className="acts">
             <button className={`ghost ${info ? 'on' : ''}`} aria-expanded={info} onClick={() => setInfo(!info)}>{info ? 'Hide details' : 'Details'}</button>
+            {!sel.gated && <button className="ghost" onClick={() => setSheet('share')}>Share</button>}
             {mine && (
               <button className="ghost" onClick={async () => { await api.remove(mine.id); useApp.getState().refresh(); }}>Remove</button>
             )}
@@ -197,6 +203,8 @@ export function Pick() {
           </div>
         </div>
       )}
+      {sheet === 'share' && sel && <ShareSheet offer={sel} mine={mine} onClose={() => setSheet(null)} />}
+      {sheet === 'import' && <ImportSheet onClose={() => setSheet(null)} />}
     </section>
   );
 }

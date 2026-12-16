@@ -1,7 +1,7 @@
 {
   "name": "localheart",
   "private": true,
-  "version": "0.1.6",
+  "version": "0.1.7",
   "description": "Your own AI, on your computer. Free, private, open source.",
   "license": "MIT",
   "type": "module",

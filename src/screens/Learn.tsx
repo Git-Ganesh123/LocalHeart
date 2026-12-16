@@ -199,10 +199,34 @@ function Wrong() {
   );
 }
 
+function Versus() {
+  const [turn, setTurn] = useState(0);
+  useEffect(() => {
+    const t = setInterval(() => setTurn((x) => (x + 1) % 3), 1500);
+    return () => clearInterval(t);
+  }, []);
+  // 0: left answers, 1: right answers, 2: you pick the winner
+  return (
+    <div className="viz center">
+      <div className="lvs">
+        <div className={`lvs-side ${turn === 0 ? 'on' : ''} ${turn === 2 ? 'win' : ''}`}>
+          <Heart size={96} color="#FF7A3D" mode={turn === 0 ? 'think' : 'still'} />
+          <span className="mono">{turn === 0 ? 'answering…' : turn === 2 ? 'winner' : 'resting'}</span>
+        </div>
+        <span className="lvs-vs mono">vs</span>
+        <div className={`lvs-side ${turn === 1 ? 'on' : ''}`}>
+          <Heart size={96} color="#8AB4FF" mode={turn === 1 ? 'think' : 'still'} />
+          <span className="mono">{turn === 1 ? 'answering…' : 'resting'}</span>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 type Slide = { title: string; line: string; keys?: [string, string][]; viz: ReactNode; time?: number };
 
 const SLIDES: Slide[] = [
-  { title: 'How your AI thinks', line: 'Ten short slides. Play with the sliders as you go.', viz: <div className="viz center"><Heart size={170} ripple /></div> },
+  { title: 'How your AI thinks', line: 'A few short slides. Play with the sliders as you go.', viz: <div className="viz center"><Heart size={170} ripple /></div> },
   { title: 'It reads in tokens', line: 'Text is cut into small pieces. About 3 tokens make 2 words.', keys: [['token', 'a piece of a word']], viz: <Tokens /> },
   { title: 'Then it guesses the next one', line: 'It scores every possible next token, picks one, and repeats. Very fast.', keys: [['prediction', 'one token at a time']], viz: <NextWord /> },
   { title: 'Temperature', line: 'Low sticks to the safest words. High lets unlikely words in. Watch the bars.', keys: [['temperature', 'Imagination in Tune']], viz: <Temperature />, time: 13 },
@@ -213,6 +237,7 @@ const SLIDES: Slide[] = [
   { title: 'Parameters and size', line: 'A model is billions of numbers. Rounding them (quantising) makes the file smaller, a little less sharp.', keys: [['parameters', '8B = 8 billion'], ['Q4, Q6', 'how much it’s rounded']], viz: <Size />, time: 11 },
   { title: 'Memory and speed', line: 'The whole model sits in memory while you chat. LocalHeart keeps room for your other apps.', keys: [['RAM', 'your computer’s memory'], ['words/s', 'reply speed']], viz: <MemorySpeed /> },
   { title: 'It can be wrong', line: 'It predicts likely words. It doesn’t look things up. Check anything important.', keys: [['hallucination', 'a confident mistake']], viz: <Wrong /> },
+  { title: 'Brain vs brain', line: 'Ask two brains the same question, then pick the better answer. They take turns, so only one sits in memory.', keys: [['Compare', 'top of any chat'], ['one at a time', 'keeps your computer smooth']], viz: <Versus /> },
   { title: 'You’re ready', line: 'Every setting you just saw lives in Tune, in plain words.', viz: <div className="viz center"><Heart size={150} mode="think" /></div> },
 ];
 

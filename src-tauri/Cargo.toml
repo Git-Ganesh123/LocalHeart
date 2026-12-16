@@ -1,6 +1,6 @@
 [package]
 name = "localheart"
-version = "0.1.6"
+version = "0.1.7"
 description = "Your own AI, on your computer."
 authors = ["Ganesh"]
 license = "MIT"
@@ -33,6 +33,7 @@ uuid = { version = "1", features = ["v4"] }
 tauri-plugin-process = "2"
 pdf-extract = "0.12.1"
 tauri-plugin-dialog = "2"
+base64 = "0.22"
 
 [profile.release]
 codegen-units = 1

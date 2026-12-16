@@ -34,11 +34,38 @@ const SLIDERS: { key: 'creativity' | 'length' | 'memory'; label: string; ends: [
 const ECO: ['auto' | 'on' | 'off', string][] = [['auto', 'Auto'], ['on', 'Always'], ['off', 'Off']];
 const ECO_SAY = { auto: 'On battery or when hot', on: 'Always on', off: 'Off' };
 
+type P = 'temperature' | 'topP' | 'minP' | 'maxTokens' | 'ctx';
+const REAL: Record<'creativity' | 'length' | 'memory', [P, string, string][]> = {
+  creativity: [
+    ['temperature', 'temperature', 'how adventurous each word pick is'],
+    ['topP', 'top_p', 'shortlist keeps this share of likely words'],
+    ['minP', 'min_p', 'drops words far less likely than the favourite'],
+  ],
+  length: [['maxTokens', 'max_tokens', 'longest answer, in tokens (about ¾ word each)']],
+  memory: [['ctx', 'ctx', 'tokens of chat it can see at once']],
+};
+
+function Real({ rows, params }: { rows: [P, string, string][]; params: Record<P, number> }) {
+  return (
+    <div className="real rise">
+      {rows.map(([k, name, say]) => (
+        <div key={k} className="real-row">
+          <span className="mono">{name}</span>
+          <b key={params[k]} className="mono real-val">{params[k]}</b>
+          <small>{say}</small>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 const AGES = [['under10', 'Under 10'], ['10to12', '10 to 12'], ['13to15', '13 to 15']];
 
 export function Tune() {
   const { settings, models, activeId, saveTune, refresh, say } = useApp();
   const [adv, setAdv] = useState(false);
+  const [upd, setUpd] = useState('');
+  const [real, setReal] = useState(() => localStorage.getItem('showReal') === '1');
   const [pinFor, setPinFor] = useState<null | 'on' | 'off'>(null);
   const [pin, setPin] = useState('');
   const [age, setAge] = useState(settings?.familyAge ?? '10to12');
@@ -79,6 +106,13 @@ export function Tune() {
         </div>
       </div>
 
+      {!fam && (
+        <button className={`real-toggle ${real ? 'on' : ''}`} role="switch" aria-checked={real}
+          onClick={() => { localStorage.setItem('showReal', real ? '0' : '1'); setReal(!real); }}>
+          <span className="track"><i /></span>Show what's changing
+        </button>
+      )}
+
       {!fam &&
         SLIDERS.map((s) => (
           <div className="field" key={s.key}>
@@ -87,8 +121,10 @@ export function Tune() {
               onChange={(e) => saveTune({ ...t, [s.key]: Number(e.target.value) })} />
             <div className="row hint"><span style={{ fontWeight: 400 }}>{s.ends[0]}</span><span>{s.ends[1]}</span></div>
             <p className="hint" style={{ color: 'var(--soft)' }}>{s.say[t[s.key]]}</p>
+            {real && <Real rows={REAL[s.key]} params={settings.params as unknown as Record<P, number>} />}
           </div>
         ))}
+
 
       <div className="field">
         <div className="row"><span style={{ fontWeight: 600 }}>Eco</span><span className="val">{ECO_SAY[settings.eco]}</span></div>
@@ -128,6 +164,20 @@ export function Tune() {
           {pinFor === 'on' && <p className="hint muted" style={{ fontSize: 12 }}>No filter is perfect. Stay nearby for young children.</p>}
         </div>
       )}
+
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 13 }}>
+        <span className="mono" style={{ fontSize: 11.5, color: 'var(--faint)' }}>LocalHeart {settings.version}</span>
+        <button className="link" style={{ fontSize: 13 }} onClick={() => {
+          setUpd('Checking…');
+          const got = (e: Event) => {
+            const v = (e as CustomEvent<string>).detail;
+            setUpd(v === 'error' ? 'Couldn’t check. Are you online?' : v ? `Version ${v} is ready. Use the pill at the top.` : 'You have the latest version.');
+          };
+          window.addEventListener('lh-checked', got, { once: true });
+          window.dispatchEvent(new Event('lh-check'));
+        }}>Check for updates</button>
+      </div>
+      {upd && <p className="hint" role="status" style={{ color: 'var(--soft)', marginTop: -12 }}>{upd}</p>}
 
       {!fam && (
         <div className="field" style={{ paddingTop: 8, borderTop: '1px solid var(--line)' }}>

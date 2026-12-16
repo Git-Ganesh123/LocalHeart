@@ -15,12 +15,28 @@ export function UpdatePill({ offline }: { offline: boolean }) {
   const [hidden, setHidden] = useState(false);
 
   useEffect(() => {
-    if (offline) return;
     let gone = false;
-    check()
-      .then((u) => { if (!gone && u) setUpdate(u); })
-      .catch(() => api.checkUpdate().then((v) => { if (!gone && v) setManual(v); }).catch(() => {}));
-    return () => { gone = true; };
+    // Tells Tune's "Check for updates" what we found.
+    const tell = (found: string) => window.dispatchEvent(new CustomEvent('lh-checked', { detail: found }));
+    const run = (asked = false) => {
+      if (offline && !asked) return;
+      check()
+        .then((u) => {
+          if (gone) return;
+          if (u) { setUpdate(u); setHidden(false); }
+          tell(u ? u.version : '');
+        })
+        .catch(() =>
+          api.checkUpdate()
+            .then((v) => { if (gone) return; if (v) { setManual(v); setHidden(false); } tell(v ?? ''); })
+            .catch(() => tell('error')),
+        );
+    };
+    run();
+    const t = setInterval(run, 6 * 3600 * 1000);
+    const onAsk = () => run(true);
+    window.addEventListener('lh-check', onAsk);
+    return () => { gone = true; clearInterval(t); window.removeEventListener('lh-check', onAsk); };
   }, [offline]);
 
   if (hidden || (!update && !manual)) return null;

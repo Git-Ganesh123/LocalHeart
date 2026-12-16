@@ -20,6 +20,9 @@ pub struct SendRequest {
     /// Sending the same question again after a failure: don't save it twice.
     #[serde(default)]
     pub retry: bool,
+    /// Brain vs brain: answer this one question, keep no history, save nothing.
+    #[serde(default)]
+    pub ephemeral: bool,
 }
 
 #[derive(Serialize, Clone)]
@@ -82,7 +85,9 @@ pub async fn send(
         .clone()
         .unwrap_or_else(|| uuid::Uuid::new_v4().to_string());
     let title: String = text.chars().take(48).collect();
-    let history = {
+    let history = if req.ephemeral {
+        vec![]
+    } else {
         let db = state.db();
         db::ensure_conversation(&db, &conv, &title, &model.id).map_err(|e| e.to_string())?;
         let mut h = db::messages(&db, &conv).map_err(|e| e.to_string())?;
@@ -105,20 +110,24 @@ pub async fn send(
     if family.enabled {
         if settings::needs_help(&text) {
             let _ = ch.send(ChatEvent::Help);
-            let _ = db::add_message(&state.db(), &conv, "assistant", "", Some("help"));
+            if !req.ephemeral {
+                let _ = db::add_message(&state.db(), &conv, "assistant", "", Some("help"));
+            }
             return Ok(conv);
         }
         if settings::blocked(&text) {
             let _ = ch.send(ChatEvent::Replace {
                 text: KIND_SWAP.into(),
             });
-            let _ = db::add_message(
-                &state.db(),
-                &conv,
-                "assistant",
-                KIND_SWAP,
-                Some("Family mode"),
-            );
+            if !req.ephemeral {
+                let _ = db::add_message(
+                    &state.db(),
+                    &conv,
+                    "assistant",
+                    KIND_SWAP,
+                    Some("Family mode"),
+                );
+            }
             return Ok(conv);
         }
     }
@@ -164,7 +173,7 @@ pub async fn send(
     }
     let port = eng.ensure(&bin, &model, p.ctx, &hw, &state.local).await?;
     state.guard_tripped.store(false, Ordering::Relaxed);
-    state.engine_pid.store(eng.pid(), Ordering::Relaxed);
+    state.set_engine_pid(eng.pid());
     // The engine may run with less chat memory than asked, to protect the computer.
     let ctx = eng.ctx;
     // Eco mode keeps answers shorter so the processor rests sooner.
@@ -317,7 +326,7 @@ pub async fn send(
     if state.guard_tripped.swap(false, Ordering::Relaxed) {
         eng.stop().await;
         drop(eng);
-        if !full.trim().is_empty() {
+        if !full.trim().is_empty() && !req.ephemeral {
             let _ = db::add_message(&state.db(), &conv, "assistant", full.trim(), None);
         }
         return Err(guard_or(&state, &model.name));
@@ -342,7 +351,9 @@ pub async fn send(
     if !sources.is_empty() {
         meta = format!("{meta} · from {}", sources.join(", "));
     }
-    let _ = db::add_message(&state.db(), &conv, "assistant", full.trim(), Some(&meta));
+    if !req.ephemeral {
+        let _ = db::add_message(&state.db(), &conv, "assistant", full.trim(), Some(&meta));
+    }
     let _ = ch.send(ChatEvent::Done { meta });
     Ok(conv)
 }

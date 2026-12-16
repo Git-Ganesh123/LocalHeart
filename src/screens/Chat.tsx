@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { api } from '../api';
 import { Heart } from '../components/Heart';
 import { HeartHealth } from '../components/HeartHealth';
+import { Versus } from '../components/Versus';
 import { IconChevron, IconLock, IconStop, IconUp } from '../components/Icons';
 import { Markdown } from '../components/Markdown';
 import { FunFact } from '../components/FunFact';
@@ -56,6 +57,10 @@ export function Chat() {
   const end = useRef<HTMLDivElement>(null);
   const box = useRef<HTMLTextAreaElement>(null);
   const model = models.find((m) => m.id === activeId);
+  const [vsId, setVsId] = useState<string | null>(null);
+  const [picking, setPicking] = useState(false);
+  const rivals = models.filter((m) => m.id !== activeId && m.status === 'ready' && (!settings?.family || m.family));
+  const rival = models.find((m) => m.id === vsId);
 
   useEffect(() => {
     end.current?.scrollIntoView({ block: 'end' });
@@ -80,6 +85,8 @@ export function Chat() {
     );
   }
 
+  if (rival) return <Versus key={rival.id} a={model} b={rival} onExit={() => setVsId(null)} />;
+
   const submit = () => {
     if (!text.trim() || busy) return;
     send(text);
@@ -98,6 +105,30 @@ export function Chat() {
           <IconChevron />
         </button>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+          <div className="hh">
+            <button className="hh-btn" disabled={!!busy} aria-expanded={picking} onClick={() => setPicking(!picking)}>
+              <span className="mono" style={{ fontSize: 11 }}>VS</span>Compare
+            </button>
+            {picking && (
+              <div className="hh-pop rise" role="dialog" aria-label="Compare with">
+                {rivals.length ? (
+                  <>
+                    <span className="hh-note" style={{ marginTop: 0 }}>Compare {model.name} with</span>
+                    {rivals.map((m) => (
+                      <button key={m.id} className="vs-opt" onClick={() => { setPicking(false); setVsId(m.id); }}>
+                        <Heart size={20} color={m.color} mode="still" />{m.name}<span className="mono muted">{m.real}</span>
+                      </button>
+                    ))}
+                  </>
+                ) : (
+                  <>
+                    <span className="hh-note" style={{ marginTop: 0 }}>Get a second brain to compare.</span>
+                    <button className="ghost" style={{ height: 38 }} onClick={() => go('pick')}>See brains</button>
+                  </>
+                )}
+              </div>
+            )}
+          </div>
           <HeartHealth color={model.color} busy={!!busy} />
           <span className="private"><IconLock />Stays on this computer</span>
         </div>

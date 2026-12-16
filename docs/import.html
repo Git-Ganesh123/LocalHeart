@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A brain for you · LocalHeart</title>
+<meta name="description" content="A friend shared an AI brain with you. Open it in LocalHeart, free.">
+<meta name="robots" content="noindex">
+<link rel="icon" href="icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;600&family=Geist+Mono&display=swap">
+<style>
+  :root { --night:#0B0C0F; --text:#F2F1EE; --muted:#9EA1AA; --line:#23262E; --ember:#FF7A3D; --glow:#FFB36B; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--night); color: var(--text); font: 16px/1.6 Geist, system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+  main { max-width: 720px; margin: 0 auto; padding: 120px 24px 80px; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 40px; }
+  img.heart { width: 132px; filter: drop-shadow(0 0 40px rgba(255,122,61,.45)); animation: beat 2.4s ease-in-out infinite; }
+  @keyframes beat { 0%,100% { transform: scale(1) } 14% { transform: scale(1.055) } 26% { transform: scale(.995) } 38% { transform: scale(1.035) } 55% { transform: scale(1) } }
+  h1 { margin: 0; font-size: clamp(40px, 8vw, 64px); line-height: 1.02; letter-spacing: -.04em; font-weight: 600; }
+  h1 span { color: #FF8F5A; }
+  .lead { margin: 16px 0 0; color: var(--muted); font-size: 18px; }
+  .btn { display: inline-flex; align-items: center; gap: 10px; height: 58px; padding: 0 32px; border-radius: 999px; background: var(--ember); color: #160A03; font-weight: 600; font-size: 17px; text-decoration: none; transition: transform .15s, box-shadow .2s; }
+  .btn:hover { transform: translateY(-1px); box-shadow: 0 12px 36px rgba(255,122,61,.35); }
+  .others { color: var(--muted); font-size: 14px; }
+  .others a { color: var(--muted); }
+  .others a:hover { color: var(--text); }
+  .mono { font-family: 'Geist Mono', monospace; font-size: 12px; color: #6B6F79; }
+  section { width: 100%; text-align: left; border-top: 1px solid var(--line); padding-top: 40px; }
+  h2 { font-size: 22px; letter-spacing: -.02em; margin: 0 0 20px; font-weight: 600; }
+  details { border: 1px solid var(--line); border-radius: 16px; padding: 16px 20px; margin-bottom: 10px; }
+  summary { cursor: pointer; font-weight: 600; }
+  ol { margin: 12px 0 0; padding-left: 20px; color: #C9CBD1; }
+  li { margin: 4px 0; }
+  code { font-family: 'Geist Mono', monospace; font-size: 13px; background: #16181E; padding: 2px 6px; border-radius: 6px; }
+  footer { color: #6B6F79; font-size: 13px; }
+  footer a { color: var(--muted); }
+  .card { width: 100%; border: 1px solid var(--line); border-radius: 20px; padding: 24px; display: flex; align-items: center; gap: 18px; text-align: left; }
+  .dot { width: 44px; height: 40px; flex: none; }
+  .card b { display: block; font-size: 20px; }
+  .steps { text-align: left; width: 100%; }
+  button.btn { border: 0; cursor: pointer; font-family: inherit; }
+  .ok { color: #7BE0A8; font-size: 14px; min-height: 22px; }
+</style>
+</head>
+<body>
+<main>
+  <img class="heart" src="icon.png" alt="">
+  <div>
+    <h1>A friend shared<br><span>an AI brain.</span></h1>
+    <p class="lead">It runs on your own computer. Free and private.</p>
+  </div>
+
+  <div class="card" id="card" hidden>
+    <svg class="dot" viewBox="0 0 100 92"><path id="hp" d="M50 89C50 89 5 62 5 31C5 15 17 4 31 4C40 4 47 9 50 17C53 9 60 4 69 4C83 4 95 15 95 31C95 62 50 89 50 89Z" fill="#FF7A3D"/></svg>
+    <div><b id="name"></b><span class="mono" id="real"></span></div>
+  </div>
+  <p class="others" id="bad" hidden>This link looks broken. Ask your friend to send it again.</p>
+
+  <button class="btn" id="copy">Copy this link</button>
+  <p class="ok" id="ok"></p>
+
+  <section class="steps">
+    <h2>Then</h2>
+    <ol>
+      <li>Open LocalHeart.</li>
+      <li>Go to <b>Brains</b> and press <b>Open shared</b>.</li>
+      <li>Paste the link. Press <b>Get</b>.</li>
+    </ol>
+    <p class="others" style="margin-top:20px">No LocalHeart yet? <a href="./">Download it free</a>, about 5 MB.</p>
+  </section>
+
+  <footer>Only the brain's name and where to download it are in this link. Nothing personal. <a href="https://github.com/Git-Ganesh123/localheart">Open source</a></footer>
+</main>
+<script>
+  // The code after # never leaves this browser: it isn't sent to any server.
+  const code = location.hash.slice(1);
+  try {
+    const raw = code.replace(/^lh1\./, '').replace(/-/g, '+').replace(/_/g, '/');
+    const s = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(raw), c => c.charCodeAt(0))));
+    document.getElementById('name').textContent = String(s.name).slice(0, 40);
+    document.getElementById('real').textContent = `${String(s.real).slice(0, 80)} · ${(s.size / 1e9).toFixed(1)} GB`;
+    if (/^#[0-9a-f]{6}$/i.test(s.color)) document.getElementById('hp').setAttribute('fill', s.color);
+    document.getElementById('card').hidden = false;
+  } catch {
+    document.getElementById('bad').hidden = false;
+    document.getElementById('copy').hidden = true;
+  }
+  document.getElementById('copy').onclick = async () => {
+    await navigator.clipboard.writeText(location.href);
+    document.getElementById('ok').textContent = 'Copied. Now open LocalHeart.';
+  };
+</script>
+</body>
+</html>

@@ -126,7 +126,7 @@ export const api = {
   pause: (id: string) => invoke<void>('pause_download', { id }),
   resume: (id: string) => invoke<void>('resume_download', { id }),
   remove: (id: string) => invoke<void>('remove_model', { id }),
-  send: (req: { conversationId: string | null; modelId: string; text: string; retry?: boolean }, onEvent: (e: ChatEvent) => void) => {
+  send: (req: { conversationId: string | null; modelId: string; text: string; retry?: boolean; ephemeral?: boolean }, onEvent: (e: ChatEvent) => void) => {
     const ch = new Channel<ChatEvent>();
     ch.onmessage = onEvent;
     return invoke<string>('send_message', { req, onEvent: ch });
@@ -135,6 +135,10 @@ export const api = {
   stop: () => invoke<void>('stop_reply'),
   vitals: () => invoke<Vitals>('get_vitals'),
   setEco: (mode: 'auto' | 'on' | 'off') => invoke<void>('set_eco', { mode }),
+  shareBrain: (model: Offer, pick: FileOpt, withTune: boolean) => invoke<{ code: string; link: string }>('share_brain', { model, pick, withTune }),
+  saveShare: (path: string, code: string) => invoke<void>('save_share', { path, code }),
+  openShare: (text: string) => invoke<{ offer: Offer; tune: Tune | null }>('open_share', { text }),
+  openShareFile: (path: string) => invoke<{ offer: Offer; tune: Tune | null }>('open_share_file', { path }),
   checkUpdate: () => invoke<string | null>('check_update'),
   getAbout: () => invoke<About>('get_about'),
   setAbout: (about: About) => invoke<About>('set_about', { about }),

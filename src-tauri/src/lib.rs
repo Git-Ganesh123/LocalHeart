@@ -9,6 +9,7 @@ mod engine;
 mod hardware;
 mod net;
 mod settings;
+mod share;
 mod teach;
 mod vitals;
 
@@ -89,6 +90,12 @@ impl AppState {
         }
         hw
     }
+    /// Remembers the engine's process id, also on disk, so an engine left
+    /// behind by a crash or force-quit is cleaned up at the next start.
+    pub fn set_engine_pid(&self, pid: u32) {
+        self.engine_pid.store(pid, Ordering::Relaxed);
+        let _ = std::fs::write(self.data.join("engine.pid"), pid.to_string());
+    }
     pub fn tune(&self) -> Tune {
         db::get(&self.db(), "tune").unwrap_or_default()
     }
@@ -158,6 +165,75 @@ async fn search_models(state: State<'_, AppState>, query: String) -> Res<Vec<Off
     ))
 }
 
+// ---------- share a brain ----------
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct Shared {
+    code: String,
+    link: String,
+}
+
+#[tauri::command]
+fn share_brain(
+    state: State<'_, AppState>,
+    model: Model,
+    pick: catalog::FileOpt,
+    with_tune: bool,
+) -> Shared {
+    let tune = with_tune.then(|| state.tune());
+    let code = share::encode(&share::from_model(&model, &pick, tune));
+    Shared {
+        link: format!("{}{code}", share::LINK),
+        code,
+    }
+}
+
+#[tauri::command]
+fn save_share(path: String, code: String) -> Res<()> {
+    let s = share::decode(&code)?;
+    let mut path = PathBuf::from(path);
+    if path.extension().and_then(|e| e.to_str()) != Some("localheart") {
+        path.set_extension("localheart");
+    }
+    let text = serde_json::to_string_pretty(&s).map_err(err)?;
+    std::fs::write(&path, text).map_err(|_| "Couldn't save the file there.".to_string())
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct Preview {
+    offer: Offer,
+    tune: Option<Tune>,
+}
+
+#[tauri::command]
+fn open_share(state: State<'_, AppState>, text: String) -> Res<Preview> {
+    let s = share::decode(&text)?;
+    let model = share::to_model(&s, &catalog::bundled());
+    if state.family().enabled && !model.family {
+        return Err("Family mode only allows brains from the family list.".into());
+    }
+    let mut offer = catalog::offers(vec![model], &state.hardware(), state.tune().params().ctx)
+        .pop()
+        .ok_or("That shared brain is empty.")?;
+    offer.recommended = false;
+    Ok(Preview {
+        offer,
+        tune: s.tune,
+    })
+}
+
+/// A .localheart file someone sent you.
+#[tauri::command]
+fn open_share_file(state: State<'_, AppState>, path: String) -> Res<Preview> {
+    if std::fs::metadata(&path).map(|m| m.len()).unwrap_or(0) > 64_000 {
+        return Err("That file is too big to be a shared brain.".into());
+    }
+    let text = std::fs::read_to_string(&path).map_err(|_| "Couldn't open that file.".to_string())?;
+    open_share(state, text)
+}
+
 #[tauri::command]
 fn list_models(state: State<'_, AppState>) -> Res<Vec<LocalModel>> {
     db::models(&state.db()).map_err(err)
@@ -198,7 +274,7 @@ async fn warm_up(state: State<'_, AppState>, id: String) -> Res<()> {
     let hw = state.run_hw();
     let mut eng = state.engine.lock().await;
     eng.ensure(&bin, &m, ctx, &hw, &state.local).await?;
-    state.engine_pid.store(eng.pid(), Ordering::Relaxed);
+    state.set_engine_pid(eng.pid());
     Ok(())
 }
 
@@ -483,6 +559,7 @@ pub fn run() {
         .setup(|app| {
             let data = app.path().app_data_dir()?;
             std::fs::create_dir_all(&data)?;
+            engine::kill_leftover(&data.join("engine.pid"));
             let conn = db::open(&data.join("localheart.db"))?;
             teach::init(&conn)?;
             if db::get::<bool>(&conn, "offline").unwrap_or(false) {
@@ -597,7 +674,20 @@ pub fn run() {
             remove_doc,
             set_eco,
             get_vitals,
+            share_brain,
+            save_share,
+            open_share,
+            open_share_file,
         ])
-        .run(tauri::generate_context!())
-        .expect("error while running LocalHeart");
+        .build(tauri::generate_context!())
+        .expect("error while running LocalHeart")
+        .run(|app, event| {
+            // Quitting must never leave the AI holding memory in the background.
+            if let tauri::RunEvent::Exit = event {
+                if let Some(state) = app.try_state::<AppState>() {
+                    engine::kill_pid(state.engine_pid.swap(0, Ordering::Relaxed));
+                    let _ = std::fs::remove_file(state.data.join("engine.pid"));
+                }
+            }
+        });
 }

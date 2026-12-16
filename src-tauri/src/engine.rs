@@ -644,6 +644,29 @@ mod tests {
     }
 }
 
+/// Stops an engine an earlier run left behind (after a crash or force-quit),
+/// but only if that process really is our engine.
+pub fn kill_leftover(pid_file: &Path) {
+    let Some(pid) = std::fs::read_to_string(pid_file)
+        .ok()
+        .and_then(|s| s.trim().parse::<u32>().ok())
+        .filter(|p| *p != 0)
+    else {
+        return;
+    };
+    let mut sys = sysinfo::System::new();
+    let p = sysinfo::Pid::from_u32(pid);
+    sys.refresh_processes(sysinfo::ProcessesToUpdate::Some(&[p]), true);
+    if sys
+        .process(p)
+        .map(|x| x.name().to_string_lossy().contains("llama-server"))
+        .unwrap_or(false)
+    {
+        kill_pid(pid);
+    }
+    let _ = std::fs::remove_file(pid_file);
+}
+
 /// Ends the engine at once, from outside its lock (used by the memory guard).
 pub fn kill_pid(pid: u32) {
     if pid == 0 {
