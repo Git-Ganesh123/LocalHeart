@@ -1,8 +1,8 @@
-import { useEffect, useState } from 'react';
-import { openUrl } from '@tauri-apps/plugin-opener';
+import { useEffect } from 'react';
+import { UpdatePill } from './components/UpdatePill';
 import { api } from './api';
 import { Heart } from './components/Heart';
-import { IconBrains, IconChat, IconHistory, IconShield, IconTune, IconUp, IconWifi } from './components/Icons';
+import { IconBrains, IconChat, IconHistory, IconShield, IconTune, IconWifi } from './components/Icons';
 import { Chat } from './screens/Chat';
 import { Download } from './screens/Download';
 import { History } from './screens/History';
@@ -14,13 +14,9 @@ import { useApp } from './store';
 
 export default function App() {
   const { screen, panel, toast, settings, boot, go } = useApp();
-  const [update, setUpdate] = useState<string | null>(null);
   useEffect(() => {
     boot();
   }, [boot]);
-  useEffect(() => {
-    if (settings && !settings.offline) api.checkUpdate().then(setUpdate).catch(() => {});
-  }, [settings?.offline]);
 
   const onboarding = screen === 'welcome' || screen === 'scan';
   const togglePanel = (p: 'tune' | 'history') => useApp.setState({ panel: panel === p ? null : p });
@@ -41,10 +37,6 @@ export default function App() {
           <button className={`icon-btn ${panel === 'history' ? 'on' : ''}`} aria-label="Past chats" title="Past chats" onClick={() => togglePanel('history')}><IconHistory /></button>
           <button className={`icon-btn ${panel === 'tune' ? 'on' : ''}`} aria-label="Tune" title="Tune" onClick={() => togglePanel('tune')}><IconTune /></button>
           <div className="spacer" />
-          {update && (
-            <button className="icon-btn update" aria-label={`New version ${update}`} title={`New version ${update}`}
-              onClick={() => openUrl('https://git-ganesh123.github.io/LocalHeart/')}><IconUp /><i /></button>
-          )}
           <button className={`icon-btn ${settings?.offline ? 'on' : ''}`} aria-pressed={!!settings?.offline}
             aria-label={settings?.offline ? 'Offline mode on' : 'Offline mode off'} title="Offline mode" onClick={toggleOffline}>
             <IconWifi off={settings?.offline} />
@@ -63,6 +55,7 @@ export default function App() {
         {panel === 'tune' && <Tune />}
         {panel === 'history' && <History />}
         {toast && <div className="toast" role="status">{toast}</div>}
+        {settings && !onboarding && <UpdatePill offline={settings.offline} />}
       </main>
     </div>
   );

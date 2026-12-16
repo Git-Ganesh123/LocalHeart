@@ -296,5 +296,13 @@ input[type='range'] { width: 100%; accent-color: var(--ember); height: 24px; mar
 .fact-line .label { font-family: var(--mono, 'Geist Mono Variable', monospace); font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--glow); opacity: 0.7; }
 .fact-line p { font-size: 14px; line-height: 1.6; color: var(--muted); min-height: 2lh; transition: opacity 0.45s ease, transform 0.45s var(--ease); }
 .error-row { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
-.icon-btn.update { position: relative; color: var(--glow); }
-.icon-btn.update i { position: absolute; top: 9px; right: 9px; width: 7px; height: 7px; border-radius: 50%; background: var(--ember); box-shadow: 0 0 10px var(--ember); animation: beat 2.4s ease-in-out infinite; }
+.update-pill {
+  position: absolute; left: 24px; bottom: 24px; z-index: 30; display: flex; align-items: center; gap: 14px;
+  padding: 8px 8px 8px 18px; border-radius: 999px; background: var(--surface, #111318); border: 1px solid var(--line-2);
+  font-size: 13px; color: var(--soft); box-shadow: 0 12px 40px rgba(0, 0, 0, 0.45);
+}
+.update-pill > i { width: 7px; height: 7px; border-radius: 50%; background: var(--ember); box-shadow: 0 0 10px var(--ember); animation: beat 2.4s ease-in-out infinite; }
+.update-pill button { height: 32px; padding: 0 16px; border-radius: 999px; background: var(--ember); color: #160a03; font-weight: 600; font-size: 13px; }
+.update-pill button.x { background: none; color: var(--muted); font-weight: 400; padding: 0 10px; }
+.update-pill button.x:hover { color: var(--text); }
+.update-pill span { padding-right: 6px; }
