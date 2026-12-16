@@ -11,6 +11,7 @@ export const IconBrains = () => (
 );
 export const IconTune = () => <Svg><path d="M4 7h10M18 7h2M4 17h4M12 17h8" /><circle cx="16" cy="7" r="2" /><circle cx="10" cy="17" r="2" /></Svg>;
 export const IconLearn = () => <Svg><path d="M3 9.5 12 5l9 4.5-9 4.5-9-4.5z" /><path d="M7 11.5V16c1.5 1.4 3.2 2 5 2s3.5-.6 5-2v-4.5M21 9.5V15" /></Svg>;
+export const IconTeach = () => <Svg><circle cx="12" cy="8" r="3.5" /><path d="M5 20c.8-3.6 3.6-5.5 7-5.5s6.2 1.9 7 5.5" /><path d="M19 3.5v3M17.5 5h3" /></Svg>;
 export const IconHistory = () => <Svg><path d="M3 12a9 9 0 1 0 3-6.7L3 8" /><path d="M3 3v5h5M12 7v5l3 2" /></Svg>;
 export const IconShield = () => <Svg><path d="M12 3 5 6v6c0 4.2 3 7.6 7 9 4-1.4 7-4.8 7-9V6l-7-3z" /><path d="m9 12 2 2 4-4" /></Svg>;
 export const IconWifi = ({ off }: { off?: boolean }) => (

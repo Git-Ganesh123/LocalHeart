@@ -1,7 +1,7 @@
 {
   "name": "localheart",
   "private": true,
-  "version": "0.1.4",
+  "version": "0.1.5",
   "description": "Your own AI, on your computer. Free, private, open source.",
   "license": "MIT",
   "type": "module",
@@ -21,6 +21,7 @@
     "@fontsource-variable/geist": "^5.2.0",
     "@fontsource-variable/geist-mono": "^5.2.0",
     "@tauri-apps/api": "^2.0.0",
+    "@tauri-apps/plugin-dialog": "^2.9.0",
     "@tauri-apps/plugin-opener": "^2.0.0",
     "@tauri-apps/plugin-process": "^2.4.0",
     "@tauri-apps/plugin-updater": "^2.14.1",

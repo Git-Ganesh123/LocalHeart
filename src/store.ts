@@ -29,7 +29,7 @@ interface State {
   engineProgress: number;
   stream: string;
   error: string | null;
-  panel: null | 'tune' | 'history';
+  panel: null | 'tune' | 'history' | 'teach';
   toast: string | null;
 
   go: (s: Screen) => void;

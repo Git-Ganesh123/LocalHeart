@@ -2,11 +2,12 @@ import { useEffect } from 'react';
 import { UpdatePill } from './components/UpdatePill';
 import { api } from './api';
 import { Heart } from './components/Heart';
-import { IconBrains, IconChat, IconHistory, IconLearn, IconShield, IconTune, IconWifi } from './components/Icons';
+import { IconBrains, IconChat, IconHistory, IconLearn, IconShield, IconTeach, IconTune, IconWifi } from './components/Icons';
 import { Chat } from './screens/Chat';
 import { Download } from './screens/Download';
 import { History } from './screens/History';
 import { Learn } from './screens/Learn';
+import { Teach } from './screens/Teach';
 import { Pick } from './screens/Pick';
 import { Scan } from './screens/Scan';
 import { Tune } from './screens/Tune';
@@ -20,7 +21,7 @@ export default function App() {
   }, [boot]);
 
   const onboarding = screen === 'welcome' || screen === 'scan';
-  const togglePanel = (p: 'tune' | 'history') => useApp.setState({ panel: panel === p ? null : p });
+  const togglePanel = (p: 'tune' | 'history' | 'teach') => useApp.setState({ panel: panel === p ? null : p });
   const toggleOffline = async () => {
     if (!settings) return;
     await api.setOffline(!settings.offline);
@@ -37,6 +38,7 @@ export default function App() {
           <button className={`icon-btn ${screen === 'pick' ? 'on' : ''}`} aria-label="Brains" title="Brains" onClick={() => go('pick')}><IconBrains /></button>
           <button className={`icon-btn ${panel === 'history' ? 'on' : ''}`} aria-label="Past chats" title="Past chats" onClick={() => togglePanel('history')}><IconHistory /></button>
           <button className={`icon-btn ${panel === 'tune' ? 'on' : ''}`} aria-label="Tune" title="Tune" onClick={() => togglePanel('tune')}><IconTune /></button>
+          <button className={`icon-btn ${panel === 'teach' ? 'on' : ''}`} aria-label="Teach it about you" title="Teach it about you" onClick={() => togglePanel('teach')}><IconTeach /></button>
           <button className={`icon-btn ${screen === 'learn' ? 'on' : ''}`} aria-label="Understand these models" title="Understand these models" onClick={() => go('learn')}><IconLearn /></button>
           <div className="spacer" />
           <button className={`icon-btn ${settings?.offline ? 'on' : ''}`} aria-pressed={!!settings?.offline}
@@ -57,6 +59,7 @@ export default function App() {
         {panel && <div className="scrim" onClick={() => useApp.setState({ panel: null })} />}
         {panel === 'tune' && <Tune />}
         {panel === 'history' && <History />}
+        {panel === 'teach' && <Teach />}
         {toast && <div className="toast" role="status">{toast}</div>}
         {settings && !onboarding && <UpdatePill offline={settings.offline} />}
       </main>

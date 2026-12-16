@@ -9,6 +9,7 @@ mod engine;
 mod hardware;
 mod net;
 mod settings;
+mod teach;
 
 use catalog::{Model, Offer};
 use db::{Conversation, LocalModel, Message};
@@ -288,6 +289,57 @@ fn family_off(state: State<'_, AppState>, pin: String) -> Res<()> {
     db::set(&state.db(), "family", &f).map_err(err)
 }
 
+// ---------- teach it about me ----------
+
+#[tauri::command]
+fn get_about(state: State<'_, AppState>) -> teach::About {
+    teach::about(&state.db())
+}
+
+#[tauri::command]
+fn set_about(state: State<'_, AppState>, about: teach::About) -> Res<teach::About> {
+    teach::set_about(&state.db(), about)
+}
+
+#[tauri::command]
+fn list_docs(state: State<'_, AppState>) -> Vec<teach::Doc> {
+    teach::docs(&state.db())
+}
+
+#[derive(Serialize)]
+struct Added {
+    added: Vec<teach::Doc>,
+    problems: Vec<String>,
+}
+
+#[tauri::command]
+async fn add_docs(state: State<'_, AppState>, paths: Vec<String>) -> Res<Added> {
+    let mut out = Added {
+        added: vec![],
+        problems: vec![],
+    };
+    for p in paths.into_iter().take(50) {
+        let path = PathBuf::from(&p);
+        let read = path.clone();
+        let text = tokio::task::spawn_blocking(move || teach::read_text(&read))
+            .await
+            .unwrap_or_else(|_| Err("Couldn't read that file.".into()));
+        match text {
+            Ok(t) => match teach::add(&mut state.db(), &path, &t) {
+                Ok(d) => out.added.push(d),
+                Err(e) => out.problems.push(e),
+            },
+            Err(e) => out.problems.push(e),
+        }
+    }
+    Ok(out)
+}
+
+#[tauri::command]
+fn remove_doc(state: State<'_, AppState>, id: i64) -> Res<()> {
+    teach::remove(&state.db(), id).map_err(err)
+}
+
 #[tauri::command]
 async fn clear_all_data(state: State<'_, AppState>, pin: Option<String>) -> Res<()> {
     let f = state.family();
@@ -302,8 +354,10 @@ async fn clear_all_data(state: State<'_, AppState>, pin: Option<String>) -> Res<
     let _ = std::fs::remove_dir_all(state.data.join("models"));
     let db = state.db();
     db::clear_chats(&db).map_err(err)?;
-    db.execute_batch("DELETE FROM models; DELETE FROM settings;")
-        .map_err(err)?;
+    db.execute_batch(
+        "DELETE FROM models; DELETE FROM settings; DELETE FROM pieces; DELETE FROM docs;",
+    )
+    .map_err(err)?;
     net::OFFLINE.store(false, Ordering::Relaxed);
     Ok(())
 }
@@ -356,12 +410,14 @@ fn diagnostics(state: State<'_, AppState>) -> String {
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_process::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .setup(|app| {
             let data = app.path().app_data_dir()?;
             std::fs::create_dir_all(&data)?;
             let conn = db::open(&data.join("localheart.db"))?;
+            teach::init(&conn)?;
             if db::get::<bool>(&conn, "offline").unwrap_or(false) {
                 net::OFFLINE.store(true, Ordering::Relaxed);
             }
@@ -466,6 +522,11 @@ pub fn run() {
             clear_all_data,
             diagnostics,
             check_update,
+            get_about,
+            set_about,
+            list_docs,
+            add_docs,
+            remove_doc,
         ])
         .run(tauri::generate_context!())
         .expect("error while running LocalHeart");

@@ -184,6 +184,30 @@ pub async fn send(
     if family.enabled {
         system = format!("{}\n\n{system}", family.system_prompt());
     }
+    // What they taught it: a note, memories, and matching bits of their files.
+    let about = crate::teach::about(&state.db());
+    let personal = crate::teach::prompt(&about);
+    if !personal.is_empty() {
+        system = format!("{system}\n\n{personal}");
+    }
+    let mut sources: Vec<String> = vec![];
+    if about.use_files {
+        // At most about a third of the chat memory, so answers stay quick.
+        let hits = crate::teach::search(&state.db(), &text, room / 3);
+        if !hits.is_empty() {
+            let mut notes = String::from(
+                "Excerpts from the person's own files. Use them when they help, and say which file you used:\n",
+            );
+            for (name, t) in &hits {
+                notes.push_str(&format!("\n[{name}]\n{t}\n"));
+                if !sources.contains(name) {
+                    sources.push(name.clone());
+                }
+            }
+            system = format!("{system}\n\n{notes}");
+        }
+    }
+    room = room.saturating_sub(system.len());
     let mut messages = vec![json!({"role": "system", "content": system})];
     let recent: Vec<_> = history
         .into_iter()
@@ -312,7 +336,10 @@ pub async fn send(
     } else {
         "on your graphics chip"
     };
-    let meta = format!("{} words/s · {}", (tps * 0.75).round() as u32, place);
+    let mut meta = format!("{} words/s · {}", (tps * 0.75).round() as u32, place);
+    if !sources.is_empty() {
+        meta = format!("{meta} · from {}", sources.join(", "));
+    }
     let _ = db::add_message(&state.db(), &conv, "assistant", full.trim(), Some(&meta));
     let _ = ch.send(ChatEvent::Done { meta });
     Ok(conv)

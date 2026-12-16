@@ -193,7 +193,7 @@ main { flex: 1; min-width: 0; position: relative; display: flex; flex-direction:
 }
 .msg-bot { display: flex; gap: 16px; }
 .msg-bot .body { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 8px; }
-.msg-bot .meta { display: flex; gap: 14px; align-items: center; font-family: var(--mono); font-size: 11px; color: var(--faint); opacity: 0; transition: opacity 0.2s; }
+.msg-bot .meta { display: flex; gap: 14px; align-items: center; font-family: var(--mono); font-size: 11px; color: var(--faint); opacity: 0.7; transition: opacity 0.2s; }
 .msg-bot:hover .meta, .msg-bot:last-child .meta { opacity: 1; }
 .msg-bot .meta button { color: var(--faint); }
 .msg-bot .meta button:hover { color: var(--text); }
@@ -399,3 +399,15 @@ input[type='range'] { width: 100%; accent-color: var(--ember); height: 24px; mar
 .mem .speed { display: flex; flex-wrap: wrap; gap: 6px; }
 .mem .speed span { font-size: 13px; padding: 4px 10px; border-radius: 8px; background: var(--raised); color: var(--muted); animation: tok 0.4s var(--ease) both; }
 @media (max-width: 980px) { .slide { grid-template-columns: 1fr; gap: 28px; } .stage { min-height: 300px; } .copy h2 { font-size: 34px; } }
+
+/* ---------- teach ---------- */
+.teach textarea, .add-row input { width: 100%; resize: vertical; padding: 12px 14px; border-radius: 14px; background: var(--raised); border: 1px solid var(--line-2); color: var(--text); font: inherit; font-size: 14px; line-height: 1.5; }
+.teach textarea:focus, .add-row input:focus { outline: none; border-color: rgba(255, 122, 61, 0.6); }
+.add-row { display: flex; gap: 8px; }
+.add-row .ghost { flex: none; }
+.teach .list { list-style: none; display: flex; flex-direction: column; gap: 6px; padding: 0; margin: 0; }
+.teach .list li { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 8px 10px 14px; border-radius: 12px; background: var(--raised); font-size: 14px; animation: rise 0.4s var(--ease) both; }
+.teach .list li span { display: flex; flex-direction: column; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
+.teach .list li small { font-size: 11px; color: var(--faint); }
+.teach .list li button { color: var(--faint); padding: 6px; border-radius: 8px; flex: none; }
+.teach .list li button:hover { color: var(--text); background: var(--line); }

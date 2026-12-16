@@ -30,6 +30,19 @@ export interface Offer {
   wordsPerSec: number;
 }
 
+export interface About {
+  note: string;
+  memories: string[];
+  useFiles: boolean;
+}
+
+export interface Doc {
+  id: number;
+  name: string;
+  chars: number;
+  pieces: number;
+}
+
 export interface Hardware {
   ramGb: number;
   freeRamGb: number;
@@ -109,6 +122,11 @@ export const api = {
   warmUp: (id: string) => invoke<void>('warm_up', { id }),
   stop: () => invoke<void>('stop_reply'),
   checkUpdate: () => invoke<string | null>('check_update'),
+  getAbout: () => invoke<About>('get_about'),
+  setAbout: (about: About) => invoke<About>('set_about', { about }),
+  listDocs: () => invoke<Doc[]>('list_docs'),
+  addDocs: (paths: string[]) => invoke<{ added: Doc[]; problems: string[] }>('add_docs', { paths }),
+  removeDoc: (id: number) => invoke<void>('remove_doc', { id }),
   conversations: () => invoke<Conversation[]>('list_conversations'),
   messages: (id: string) => invoke<Message[]>('get_messages', { id }),
   deleteConversation: (id: string) => invoke<void>('delete_conversation', { id }),
