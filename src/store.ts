@@ -1,0 +1,184 @@
+import { create } from 'zustand';
+import {
+  api, errorText,
+  type Conversation, type Hardware, type LocalModel, type Offer, type Progress, type Settings, type Tune,
+} from './api';
+
+export type Screen = 'welcome' | 'scan' | 'pick' | 'download' | 'chat';
+
+export interface Turn {
+  role: 'user' | 'assistant';
+  text: string;
+  meta?: string | null;
+  help?: boolean;
+}
+
+interface State {
+  screen: Screen;
+  hardware: Hardware | null;
+  settings: Settings | null;
+  offers: Offer[];
+  models: LocalModel[];
+  progress: Record<string, Progress>;
+  activeId: string | null; // model used for chat
+  downloadingId: string | null; // model shown on the download screen
+  conversations: Conversation[];
+  convId: string | null;
+  turns: Turn[];
+  busy: false | 'engine' | 'waking' | 'thinking' | 'streaming';
+  engineProgress: number;
+  stream: string;
+  error: string | null;
+  panel: null | 'tune' | 'history';
+  toast: string | null;
+
+  go: (s: Screen) => void;
+  boot: () => Promise<void>;
+  refresh: () => Promise<void>;
+  say: (t: string) => void;
+  getModel: (o: Offer, accepted: boolean) => Promise<void>;
+  useModel: (id: string) => void;
+  send: (text: string) => Promise<void>;
+  openConversation: (id: string | null) => Promise<void>;
+  saveTune: (t: Tune) => Promise<void>;
+}
+
+export const useApp = create<State>((set, get) => ({
+  screen: 'welcome',
+  hardware: null,
+  settings: null,
+  offers: [],
+  models: [],
+  progress: {},
+  activeId: null,
+  downloadingId: null,
+  conversations: [],
+  convId: null,
+  turns: [],
+  busy: false,
+  engineProgress: 0,
+  stream: '',
+  error: null,
+  panel: null,
+  toast: null,
+
+  go: (screen) => set({ screen, error: null, panel: null }),
+
+  say: (toast) => {
+    set({ toast });
+    setTimeout(() => get().toast === toast && set({ toast: null }), 3200);
+  },
+
+  boot: async () => {
+    await get().refresh();
+    api.onProgress((p) => {
+      set((s) => ({ progress: { ...s.progress, [p.id]: p } }));
+      if (p.status !== 'downloading' && p.status !== 'verifying') {
+        api.models().then((models) => set({ models }));
+        if (p.message) get().say(p.message);
+      }
+    });
+    const { settings, models } = get();
+    const ready = models.find((m) => m.status === 'ready');
+    if (settings?.onboarded) set(ready ? { screen: 'chat', activeId: ready.id } : { screen: 'pick' });
+  },
+
+  refresh: async () => {
+    const [settings, offers, models, conversations] = await Promise.all([
+      api.settings(), api.catalog(), api.models(), api.conversations(),
+    ]);
+    set({ settings, offers, models, conversations });
+    const { activeId } = get();
+    const usable = models.filter((m) => m.status === 'ready' && (!settings.family || m.family));
+    if (!activeId || !usable.some((m) => m.id === activeId)) set({ activeId: usable[0]?.id ?? null });
+  },
+
+  getModel: async (o, accepted) => {
+    try {
+      const m = await api.download(o, accepted);
+      await api.setOnboarded();
+      set((s) => ({ downloadingId: m.id, screen: 'download', models: [m, ...s.models.filter((x) => x.id !== m.id)] }));
+    } catch (e) {
+      get().say(errorText(e));
+    }
+  },
+
+  useModel: (id) => {
+    set({ activeId: id, screen: 'chat', panel: null });
+  },
+
+  openConversation: async (id) => {
+    if (get().busy) return;
+    if (!id) {
+      set({ convId: null, turns: [], panel: null, screen: 'chat', error: null });
+      return;
+    }
+    const msgs = await api.messages(id);
+    const conv = get().conversations.find((c) => c.id === id);
+    const { models } = get();
+    set({
+      convId: id,
+      screen: 'chat',
+      panel: null,
+      error: null,
+      turns: msgs.map((m) => ({ role: m.role, text: m.content, meta: m.meta, help: m.meta === 'help' })),
+      activeId: models.some((m) => m.id === conv?.modelId && m.status === 'ready') ? conv!.modelId : get().activeId,
+    });
+  },
+
+  send: async (text) => {
+    const { activeId, convId, busy } = get();
+    text = text.trim();
+    if (!text || busy || !activeId) return;
+    set((s) => ({ turns: [...s.turns, { role: 'user', text }], busy: 'thinking', stream: '', error: null }));
+    let reply = '';
+    try {
+      const id = await api.send({ conversationId: convId, modelId: activeId, text }, (e) => {
+        switch (e.kind) {
+          case 'started':
+            set({ convId: e.conversationId });
+            break;
+          case 'phase':
+            set({ busy: e.phase, engineProgress: e.progress ?? 0 });
+            break;
+          case 'token':
+            reply += e.text;
+            set({ busy: 'streaming', stream: reply });
+            break;
+          case 'replace':
+            reply = e.text;
+            set({ stream: reply });
+            break;
+          case 'help':
+            set((s) => ({ turns: [...s.turns, { role: 'assistant', text: '', help: true }] }));
+            break;
+          case 'done':
+            set((s) => ({ turns: [...s.turns, { role: 'assistant', text: reply.trim(), meta: e.meta }] }));
+            break;
+        }
+      });
+      set({ convId: id });
+    } catch (e) {
+      if (reply) set((s) => ({ turns: [...s.turns, { role: 'assistant', text: reply.trim() }] }));
+      set({ error: errorText(e) });
+    } finally {
+      set({ busy: false, stream: '' });
+      api.conversations().then((conversations) => set({ conversations }));
+      api.settings().then((settings) => set({ settings }));
+    }
+  },
+
+  saveTune: async (tune) => {
+    const prev = get().settings;
+    if (!prev) return;
+    set({ settings: { ...prev, tune } });
+    try {
+      await api.setTune(tune);
+      const [settings, offers] = await Promise.all([api.settings(), api.catalog()]);
+      set({ settings, offers });
+    } catch (e) {
+      set({ settings: prev });
+      get().say(errorText(e));
+    }
+  },
+}));

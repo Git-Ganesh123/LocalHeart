@@ -1,0 +1,125 @@
+import { Channel, invoke } from '@tauri-apps/api/core';
+import { listen } from '@tauri-apps/api/event';
+
+export type Fit = 'great' | 'ok' | 'big';
+
+export interface FileOpt { quant: string; file: string; size: number; sha256?: string | null }
+
+export interface Offer {
+  id: string;
+  name: string;
+  real: string;
+  tagline: string;
+  summary: string;
+  goodFor: string[];
+  family: boolean;
+  params: number;
+  license: string;
+  licenseUrl: string;
+  restrictive: boolean;
+  source: 'hf' | 'ollama';
+  repo: string;
+  files: FileOpt[];
+  color: string;
+  gated: boolean;
+  curated: boolean;
+  pick: FileOpt;
+  fit: Fit;
+  recommended: boolean;
+}
+
+export interface Hardware {
+  ramGb: number;
+  freeRamGb: number;
+  cpuName: string;
+  threads: number;
+  gpuName: string | null;
+  vramGb: number | null;
+  backend: 'metal' | 'cuda' | 'vulkan' | 'cpu';
+  budgetGb: number;
+  tier: 'starter' | 'everyday' | 'power' | 'workstation';
+  diskFreeGb: number;
+  os: string;
+  arch: string;
+}
+
+export interface LocalModel {
+  id: string;
+  catalogId: string | null;
+  name: string;
+  real: string;
+  source: string;
+  repo: string;
+  file: string;
+  quant: string;
+  size: number;
+  license: string;
+  color: string;
+  family: boolean;
+  params: number;
+  status: 'downloading' | 'verifying' | 'ready' | 'paused' | 'failed';
+  done: number;
+}
+
+export interface Tune { creativity: number; length: number; memory: number; preset: string }
+
+export interface Settings {
+  tune: Tune;
+  params: { temperature: number; topP: number; minP: number; maxTokens: number; ctx: number; repeatPenalty: number };
+  family: boolean;
+  familyAge: string;
+  hasPin: boolean;
+  offline: boolean;
+  onboarded: boolean;
+  engineReady: boolean;
+  version: string;
+}
+
+export interface Conversation { id: string; title: string; modelId: string | null; updatedAt: number }
+export interface Message { id: number; role: 'user' | 'assistant'; content: string; meta: string | null }
+
+export interface Progress { id: string; status: LocalModel['status']; done: number; total: number; speed: number; message?: string | null }
+
+export type ChatEvent =
+  | { kind: 'started'; conversationId: string }
+  | { kind: 'phase'; phase: 'engine' | 'waking' | 'thinking'; progress: number | null }
+  | { kind: 'token'; text: string }
+  | { kind: 'replace'; text: string }
+  | { kind: 'help' }
+  | { kind: 'done'; meta: string };
+
+export const api = {
+  hardware: () => invoke<Hardware>('get_hardware'),
+  catalog: () => invoke<Offer[]>('get_catalog'),
+  search: (query: string) => invoke<Offer[]>('search_models', { query }),
+  models: () => invoke<LocalModel[]>('list_models'),
+  download: (model: Offer, accepted: boolean) =>
+    invoke<LocalModel>('start_download', { req: { model, pick: model.pick, accepted } }),
+  pause: (id: string) => invoke<void>('pause_download', { id }),
+  resume: (id: string) => invoke<void>('resume_download', { id }),
+  remove: (id: string) => invoke<void>('remove_model', { id }),
+  send: (req: { conversationId: string | null; modelId: string; text: string }, onEvent: (e: ChatEvent) => void) => {
+    const ch = new Channel<ChatEvent>();
+    ch.onmessage = onEvent;
+    return invoke<string>('send_message', { req, onEvent: ch });
+  },
+  stop: () => invoke<void>('stop_reply'),
+  conversations: () => invoke<Conversation[]>('list_conversations'),
+  messages: (id: string) => invoke<Message[]>('get_messages', { id }),
+  deleteConversation: (id: string) => invoke<void>('delete_conversation', { id }),
+  settings: () => invoke<Settings>('get_settings'),
+  setTune: (tune: Tune) => invoke<void>('set_tune', { tune }),
+  setOffline: (on: boolean) => invoke<void>('set_offline', { on }),
+  setOnboarded: () => invoke<void>('set_onboarded'),
+  familyOn: (pin: string, age: string) => invoke<void>('family_on', { pin, age }),
+  familyOff: (pin: string) => invoke<void>('family_off', { pin }),
+  clearAll: (pin?: string) => invoke<void>('clear_all_data', { pin }),
+  diagnostics: () => invoke<string>('diagnostics'),
+  onProgress: (fn: (p: Progress) => void) => listen<Progress>('download', (e) => fn(e.payload)),
+};
+
+export const gb = (bytes: number) => (bytes / 1e9).toFixed(bytes >= 1e10 ? 0 : 1);
+
+export function errorText(e: unknown) {
+  return typeof e === 'string' ? e : e instanceof Error ? e.message : 'Something went wrong.';
+}

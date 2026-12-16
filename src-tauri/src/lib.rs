@@ -1,0 +1,353 @@
+//! LocalHeart core. The interface calls these commands; only this side
+//! touches the disk, the internet (through `net`) and the AI engine.
+
+mod catalog;
+mod chat;
+mod db;
+mod download;
+mod engine;
+mod hardware;
+mod net;
+mod settings;
+
+use catalog::{Model, Offer};
+use db::{Conversation, LocalModel, Message};
+use hardware::Hardware;
+use serde::Serialize;
+use settings::{Family, Tune};
+use std::collections::HashMap;
+use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex, MutexGuard};
+use std::time::Duration;
+use tauri::ipc::Channel;
+use tauri::{AppHandle, Manager, State};
+
+pub struct AppState {
+    pub data: PathBuf,
+    db: Mutex<rusqlite::Connection>,
+    pub http: reqwest::Client,
+    pub local: reqwest::Client,
+    hw: Mutex<Option<Hardware>>,
+    pub jobs: Mutex<HashMap<String, Arc<AtomicBool>>>,
+    pub engine: tokio::sync::Mutex<engine::Engine>,
+    pub stop: AtomicBool,
+}
+
+impl AppState {
+    pub fn db(&self) -> MutexGuard<'_, rusqlite::Connection> {
+        self.db.lock().unwrap_or_else(|e| e.into_inner())
+    }
+    pub fn hardware(&self) -> Hardware {
+        let mut hw = self.hw.lock().unwrap();
+        hw.get_or_insert_with(|| hardware::probe(&self.data))
+            .clone()
+    }
+    pub fn tune(&self) -> Tune {
+        db::get(&self.db(), "tune").unwrap_or_default()
+    }
+    pub fn family(&self) -> Family {
+        db::get(&self.db(), "family").unwrap_or_default()
+    }
+}
+
+type Res<T> = Result<T, String>;
+
+fn err<E: ToString>(e: E) -> String {
+    e.to_string()
+}
+
+// ---------- computer and models ----------
+
+#[tauri::command]
+async fn get_hardware(state: State<'_, AppState>) -> Res<Hardware> {
+    // Fresh look each time the scan screen asks.
+    let data = state.data.clone();
+    let hw = tokio::task::spawn_blocking(move || hardware::probe(&data))
+        .await
+        .map_err(err)?;
+    *state.hw.lock().unwrap() = Some(hw.clone());
+    Ok(hw)
+}
+
+#[tauri::command]
+fn get_catalog(state: State<'_, AppState>) -> Vec<Offer> {
+    let hw = state.hardware();
+    let mut models = catalog::bundled();
+    if state.family().enabled {
+        models.retain(|m| m.family);
+    }
+    catalog::offers(models, &hw, state.tune().params().ctx)
+}
+
+#[tauri::command]
+async fn search_models(state: State<'_, AppState>, query: String) -> Res<Vec<Offer>> {
+    if state.family().enabled {
+        return Err("Search is off in Family mode.".into());
+    }
+    let found: Vec<Model> = catalog::search(&state.http, &query).await?;
+    Ok(catalog::offers(
+        found,
+        &state.hardware(),
+        state.tune().params().ctx,
+    ))
+}
+
+#[tauri::command]
+fn list_models(state: State<'_, AppState>) -> Res<Vec<LocalModel>> {
+    db::models(&state.db()).map_err(err)
+}
+
+#[tauri::command]
+async fn start_download(app: AppHandle, req: download::Request) -> Res<LocalModel> {
+    download::start(app, req).await
+}
+
+#[tauri::command]
+fn pause_download(state: State<'_, AppState>, id: String) {
+    download::pause(&state, &id);
+}
+
+#[tauri::command]
+fn resume_download(app: AppHandle, id: String) -> Res<()> {
+    download::resume(app, &id)
+}
+
+#[tauri::command]
+async fn remove_model(state: State<'_, AppState>, id: String) -> Res<()> {
+    download::remove(&state, &id).await;
+    Ok(())
+}
+
+// ---------- chat ----------
+
+#[tauri::command]
+async fn send_message(
+    app: AppHandle,
+    req: chat::SendRequest,
+    on_event: Channel<chat::ChatEvent>,
+) -> Res<String> {
+    chat::send(app, req, on_event).await
+}
+
+#[tauri::command]
+fn stop_reply(state: State<'_, AppState>) {
+    state.stop.store(true, Ordering::Relaxed);
+}
+
+#[tauri::command]
+fn list_conversations(state: State<'_, AppState>) -> Res<Vec<Conversation>> {
+    db::conversations(&state.db()).map_err(err)
+}
+
+#[tauri::command]
+fn get_messages(state: State<'_, AppState>, id: String) -> Res<Vec<Message>> {
+    db::messages(&state.db(), &id).map_err(err)
+}
+
+#[tauri::command]
+fn delete_conversation(state: State<'_, AppState>, id: String) -> Res<()> {
+    db::delete_conversation(&state.db(), &id).map_err(err)
+}
+
+// ---------- settings ----------
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct Settings {
+    tune: Tune,
+    params: settings::Params,
+    family: bool,
+    family_age: String,
+    has_pin: bool,
+    offline: bool,
+    onboarded: bool,
+    engine_ready: bool,
+    version: String,
+}
+
+#[tauri::command]
+fn get_settings(state: State<'_, AppState>) -> Settings {
+    let tune = state.tune();
+    let fam = state.family();
+    let db = state.db();
+    Settings {
+        params: tune.params(),
+        tune,
+        family: fam.enabled,
+        family_age: if fam.age.is_empty() {
+            "10to12".into()
+        } else {
+            fam.age
+        },
+        has_pin: fam.pin_hash.is_some(),
+        offline: net::OFFLINE.load(Ordering::Relaxed),
+        onboarded: db::get(&db, "onboarded").unwrap_or(false),
+        engine_ready: engine::installed(&state.data).is_some(),
+        version: env!("CARGO_PKG_VERSION").into(),
+    }
+}
+
+#[tauri::command]
+fn set_tune(state: State<'_, AppState>, tune: Tune) -> Res<()> {
+    let fam = state.family();
+    if fam.enabled && !settings::FAMILY_PRESETS.contains(&tune.preset.as_str()) {
+        return Err("That personality is off in Family mode.".into());
+    }
+    db::set(&state.db(), "tune", &tune).map_err(err)
+}
+
+#[tauri::command]
+fn set_offline(state: State<'_, AppState>, on: bool) -> Res<()> {
+    net::OFFLINE.store(on, Ordering::Relaxed);
+    db::set(&state.db(), "offline", &on).map_err(err)
+}
+
+#[tauri::command]
+fn set_onboarded(state: State<'_, AppState>) -> Res<()> {
+    db::set(&state.db(), "onboarded", &true).map_err(err)
+}
+
+#[tauri::command]
+fn family_on(state: State<'_, AppState>, pin: String, age: String) -> Res<()> {
+    let mut f = state.family();
+    if f.pin_hash.is_some() && !f.check(&pin) {
+        return Err("That PIN isn't right.".into());
+    }
+    if f.pin_hash.is_none() {
+        if !settings::valid_pin(&pin) {
+            return Err("Use 4 to 6 numbers.".into());
+        }
+        let salt = uuid::Uuid::new_v4().to_string();
+        f.pin_hash = Some(settings::hash_pin(&pin, &salt));
+        f.salt = Some(salt);
+    }
+    f.enabled = true;
+    f.age = match age.as_str() {
+        "under10" | "13to15" => age,
+        _ => "10to12".into(),
+    };
+    let db = state.db();
+    let mut tune: Tune = db::get(&db, "tune").unwrap_or_default();
+    if !settings::FAMILY_PRESETS.contains(&tune.preset.as_str()) {
+        tune.preset = "friend".into();
+        db::set(&db, "tune", &tune).map_err(err)?;
+    }
+    db::set(&db, "family", &f).map_err(err)
+}
+
+#[tauri::command]
+fn family_off(state: State<'_, AppState>, pin: String) -> Res<()> {
+    let mut f = state.family();
+    if !f.check(&pin) {
+        return Err("That PIN isn't right.".into());
+    }
+    f.enabled = false;
+    db::set(&state.db(), "family", &f).map_err(err)
+}
+
+#[tauri::command]
+async fn clear_all_data(state: State<'_, AppState>, pin: Option<String>) -> Res<()> {
+    let f = state.family();
+    if f.enabled && !f.check(pin.as_deref().unwrap_or("")) {
+        return Err("That PIN isn't right.".into());
+    }
+    state.engine.lock().await.stop().await;
+    for (_, flag) in state.jobs.lock().unwrap().iter() {
+        flag.store(true, Ordering::Relaxed);
+    }
+    tokio::time::sleep(Duration::from_millis(500)).await;
+    let _ = std::fs::remove_dir_all(state.data.join("models"));
+    let db = state.db();
+    db::clear_chats(&db).map_err(err)?;
+    db.execute_batch("DELETE FROM models; DELETE FROM settings;")
+        .map_err(err)?;
+    net::OFFLINE.store(false, Ordering::Relaxed);
+    Ok(())
+}
+
+#[tauri::command]
+fn diagnostics(state: State<'_, AppState>) -> String {
+    let hw = state.hardware();
+    format!(
+        "LocalHeart {}\nOS: {} {}\nMemory: {} GB, fast budget {} GB, tier {}\nGraphics: {} ({})\nEngine installed: {}",
+        env!("CARGO_PKG_VERSION"),
+        hw.os,
+        hw.arch,
+        hw.ram_gb,
+        hw.budget_gb,
+        hw.tier,
+        hw.gpu_name.unwrap_or_else(|| "none".into()),
+        hw.backend,
+        engine::installed(&state.data).is_some()
+    )
+}
+
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
+pub fn run() {
+    tauri::Builder::default()
+        .plugin(tauri_plugin_opener::init())
+        .setup(|app| {
+            let data = app.path().app_data_dir()?;
+            std::fs::create_dir_all(&data)?;
+            let conn = db::open(&data.join("localheart.db"))?;
+            if db::get::<bool>(&conn, "offline").unwrap_or(false) {
+                net::OFFLINE.store(true, Ordering::Relaxed);
+            }
+            app.manage(AppState {
+                data,
+                db: Mutex::new(conn),
+                http: net::client(),
+                local: net::local_client(),
+                hw: Mutex::new(None),
+                jobs: Mutex::new(HashMap::new()),
+                engine: tokio::sync::Mutex::new(engine::Engine::default()),
+                stop: AtomicBool::new(false),
+            });
+
+            // Free memory when the AI sits idle for 10 minutes.
+            let handle = app.handle().clone();
+            tauri::async_runtime::spawn(async move {
+                loop {
+                    tokio::time::sleep(Duration::from_secs(60)).await;
+                    let state = handle.state::<AppState>();
+                    if let Ok(mut eng) = state.engine.try_lock() {
+                        if eng
+                            .last_used
+                            .map(|t| t.elapsed() > Duration::from_secs(600))
+                            .unwrap_or(false)
+                        {
+                            eng.stop().await;
+                            eng.last_used = None;
+                        }
+                    };
+                }
+            });
+            Ok(())
+        })
+        .invoke_handler(tauri::generate_handler![
+            get_hardware,
+            get_catalog,
+            search_models,
+            list_models,
+            start_download,
+            pause_download,
+            resume_download,
+            remove_model,
+            send_message,
+            stop_reply,
+            list_conversations,
+            get_messages,
+            delete_conversation,
+            get_settings,
+            set_tune,
+            set_offline,
+            set_onboarded,
+            family_on,
+            family_off,
+            clear_all_data,
+            diagnostics,
+        ])
+        .run(tauri::generate_context!())
+        .expect("error while running LocalHeart");
+}

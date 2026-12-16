@@ -1,0 +1,362 @@
+//! One chat turn: build the prompt, wake the engine, stream the answer back.
+
+use crate::settings::{self, FAMILY_PRESETS};
+use crate::{db, engine, AppState};
+use futures_util::StreamExt;
+use serde::{Deserialize, Serialize};
+use serde_json::{json, Value};
+use std::sync::atomic::Ordering;
+use std::time::Instant;
+use tauri::ipc::Channel;
+use tauri::{AppHandle, Manager};
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SendRequest {
+    pub conversation_id: Option<String>,
+    pub model_id: String,
+    pub text: String,
+}
+
+#[derive(Serialize, Clone)]
+#[serde(
+    tag = "kind",
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase"
+)]
+pub enum ChatEvent {
+    Started {
+        conversation_id: String,
+    },
+    /// engine (first-time setup), waking (loading the model), thinking
+    Phase {
+        phase: String,
+        progress: Option<f32>,
+    },
+    Token {
+        text: String,
+    },
+    /// Family mode swapped the answer for a kind one.
+    Replace {
+        text: String,
+    },
+    /// Show the "talk to a trusted adult" card.
+    Help,
+    Done {
+        meta: String,
+    },
+}
+
+const KIND_SWAP: &str = "Let's talk about something else! That's a question for a trusted grown-up. Want to hear a fun fact or a story instead?";
+
+pub async fn send(
+    app: AppHandle,
+    req: SendRequest,
+    ch: Channel<ChatEvent>,
+) -> Result<String, String> {
+    let state = app.state::<AppState>();
+    let text = req.text.trim().to_string();
+    if text.is_empty() {
+        return Err("Type a message first.".into());
+    }
+    let family = state.family();
+    let mut tune = state.tune();
+    if family.enabled && !FAMILY_PRESETS.contains(&tune.preset.as_str()) {
+        tune.preset = "friend".into();
+    }
+
+    let model = db::model(&state.db(), &req.model_id).ok_or("Pick a brain first.")?;
+    if model.status != "ready" {
+        return Err(format!("{} is still downloading.", model.name));
+    }
+    if family.enabled && !model.family {
+        return Err(format!("{} isn't allowed in Family mode.", model.name));
+    }
+
+    let conv = req
+        .conversation_id
+        .clone()
+        .unwrap_or_else(|| uuid::Uuid::new_v4().to_string());
+    let title: String = text.chars().take(48).collect();
+    let history = {
+        let db = state.db();
+        db::ensure_conversation(&db, &conv, &title, &model.id).map_err(|e| e.to_string())?;
+        let h = db::messages(&db, &conv).map_err(|e| e.to_string())?;
+        db::add_message(&db, &conv, "user", &text, None).map_err(|e| e.to_string())?;
+        h
+    };
+    let _ = ch.send(ChatEvent::Started {
+        conversation_id: conv.clone(),
+    });
+
+    // Family mode checks the child's message first. Nothing leaves the computer.
+    if family.enabled {
+        if settings::needs_help(&text) {
+            let _ = ch.send(ChatEvent::Help);
+            let _ = db::add_message(&state.db(), &conv, "assistant", "", Some("help"));
+            return Ok(conv);
+        }
+        if settings::blocked(&text) {
+            let _ = ch.send(ChatEvent::Replace {
+                text: KIND_SWAP.into(),
+            });
+            let _ = db::add_message(
+                &state.db(),
+                &conv,
+                "assistant",
+                KIND_SWAP,
+                Some("Family mode"),
+            );
+            return Ok(conv);
+        }
+    }
+
+    // First chat ever: fetch the engine.
+    let hw = state.hardware();
+    let bin = match engine::installed(&state.data) {
+        Some(b) => b,
+        None => {
+            let _ = ch.send(ChatEvent::Phase {
+                phase: "engine".into(),
+                progress: Some(0.0),
+            });
+            let ch2 = ch.clone();
+            engine::install(&state.http, &state.data, &hw, move |p| {
+                let _ = ch2.send(ChatEvent::Phase {
+                    phase: "engine".into(),
+                    progress: Some(p),
+                });
+            })
+            .await?
+        }
+    };
+
+    let p = tune.params();
+    let mut eng = state.engine.lock().await;
+    if eng.model_id != model.id {
+        let _ = ch.send(ChatEvent::Phase {
+            phase: "waking".into(),
+            progress: None,
+        });
+    }
+    let port = eng.ensure(&bin, &model, p.ctx, &hw, &state.local).await?;
+    db::touch_model(&state.db(), &model.id);
+    let _ = ch.send(ChatEvent::Phase {
+        phase: "thinking".into(),
+        progress: None,
+    });
+
+    // The prompt: who to be, how long to answer, then the conversation.
+    let mut system = settings::preset_prompt(&tune.preset).to_string();
+    let line = tune.length_line();
+    if !line.is_empty() {
+        system = format!("{system} {line}");
+    }
+    if family.enabled {
+        system = format!("{}\n\n{system}", family.system_prompt());
+    }
+    let mut messages = vec![json!({"role": "system", "content": system})];
+    let recent: Vec<_> = history
+        .into_iter()
+        .filter(|m| !m.content.is_empty())
+        .collect::<Vec<_>>()
+        .into_iter()
+        .rev()
+        .take(24)
+        .collect();
+    for m in recent.into_iter().rev() {
+        messages.push(json!({"role": m.role, "content": m.content}));
+    }
+    messages.push(json!({"role": "user", "content": text}));
+
+    let body = json!({
+        "messages": messages,
+        "stream": true,
+        "temperature": p.temperature,
+        "top_p": p.top_p,
+        "min_p": p.min_p,
+        "max_tokens": p.max_tokens,
+        "repeat_penalty": p.repeat_penalty,
+        "cache_prompt": true,
+        "chat_template_kwargs": {"enable_thinking": false},
+    });
+
+    state.stop.store(false, Ordering::Relaxed);
+    let resp = state
+        .local
+        .post(format!("http://127.0.0.1:{port}/v1/chat/completions"))
+        .json(&body)
+        .send()
+        .await
+        .and_then(|r| r.error_for_status())
+        .map_err(|_| {
+            format!(
+                "{} stopped unexpectedly. Try again, or pick a smaller brain.",
+                model.name
+            )
+        })?;
+
+    let started = Instant::now();
+    let mut stream = resp.bytes_stream();
+    let mut buf = String::new();
+    let mut think = ThinkFilter::default();
+    let (mut full, mut pending) = (String::new(), String::new());
+    let mut tokens_per_sec: Option<f64> = None;
+    let mut tokens = 0u32;
+    let mut swapped = false;
+
+    'outer: while let Some(chunk) = stream.next().await {
+        if state.stop.load(Ordering::Relaxed) {
+            break;
+        }
+        let Ok(chunk) = chunk else { break };
+        buf.push_str(&String::from_utf8_lossy(&chunk));
+        while let Some(nl) = buf.find('\n') {
+            let line: String = buf.drain(..=nl).collect();
+            let Some(data) = line.trim().strip_prefix("data:") else {
+                continue;
+            };
+            let data = data.trim();
+            if data == "[DONE]" {
+                break 'outer;
+            }
+            let Ok(v) = serde_json::from_str::<Value>(data) else {
+                continue;
+            };
+            if let Some(t) = v
+                .pointer("/timings/predicted_per_second")
+                .and_then(Value::as_f64)
+            {
+                tokens_per_sec = Some(t);
+            }
+            let piece = v
+                .pointer("/choices/0/delta/content")
+                .and_then(Value::as_str)
+                .unwrap_or("");
+            if piece.is_empty() {
+                continue;
+            }
+            tokens += 1;
+            let clean = think.push(piece);
+            if clean.is_empty() {
+                continue;
+            }
+            full.push_str(&clean);
+            if family.enabled {
+                // Release whole sentences only after a check.
+                pending.push_str(&clean);
+                if let Some(cut) = pending.rfind(['.', '!', '?', '\n']) {
+                    let ready: String = pending.drain(..=cut).collect();
+                    if settings::blocked(&full) {
+                        swapped = true;
+                        break 'outer;
+                    }
+                    let _ = ch.send(ChatEvent::Token { text: ready });
+                }
+            } else {
+                let _ = ch.send(ChatEvent::Token { text: clean });
+            }
+        }
+    }
+    drop(eng);
+
+    if family.enabled && (swapped || settings::blocked(&full)) {
+        full = KIND_SWAP.into();
+        let _ = ch.send(ChatEvent::Replace { text: full.clone() });
+    } else if !pending.is_empty() {
+        let _ = ch.send(ChatEvent::Token { text: pending });
+    }
+
+    let tps =
+        tokens_per_sec.unwrap_or_else(|| tokens as f64 / started.elapsed().as_secs_f64().max(0.1));
+    let place = if hw.backend == "cpu" {
+        "on your processor"
+    } else {
+        "on your graphics chip"
+    };
+    let meta = format!("{} words/s · {}", (tps * 0.75).round() as u32, place);
+    let _ = db::add_message(&state.db(), &conv, "assistant", full.trim(), Some(&meta));
+    let _ = ch.send(ChatEvent::Done { meta });
+    Ok(conv)
+}
+
+/// Hides <think>…</think> blocks some models write before answering.
+#[derive(Default)]
+pub struct ThinkFilter {
+    inside: bool,
+    hold: String,
+}
+
+impl ThinkFilter {
+    pub fn push(&mut self, s: &str) -> String {
+        self.hold.push_str(s);
+        let mut out = String::new();
+        loop {
+            if self.inside {
+                match self.hold.find("</think>") {
+                    Some(i) => {
+                        self.hold.drain(..i + 8);
+                        self.inside = false;
+                        self.hold = self.hold.trim_start().to_string();
+                    }
+                    None => {
+                        // Keep only a possible partial end tag.
+                        let keep = self.hold.len().saturating_sub(8);
+                        let keep = (keep..=self.hold.len())
+                            .find(|i| self.hold.is_char_boundary(*i))
+                            .unwrap_or(0);
+                        self.hold.drain(..keep);
+                        return out;
+                    }
+                }
+            } else {
+                match self.hold.find("<think>") {
+                    Some(i) => {
+                        out.push_str(&self.hold[..i]);
+                        self.hold.drain(..i + 7);
+                        self.inside = true;
+                    }
+                    None => {
+                        // Hold back a tail that could be the start of "<think>".
+                        let cut = self
+                            .hold
+                            .rfind('<')
+                            .filter(|i| "<think>".starts_with(&self.hold[*i..]));
+                        match cut {
+                            Some(i) => {
+                                out.push_str(&self.hold[..i]);
+                                self.hold.drain(..i);
+                            }
+                            None => {
+                                out.push_str(&self.hold);
+                                self.hold.clear();
+                            }
+                        }
+                        return out;
+                    }
+                }
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::ThinkFilter;
+
+    #[test]
+    fn hides_thinking() {
+        let mut f = ThinkFilter::default();
+        let mut out = String::new();
+        for p in [
+            "<th",
+            "ink>hmm let me",
+            " see</thi",
+            "nk>\n\nHello",
+            " <b>there</b>",
+        ] {
+            out.push_str(&f.push(p));
+        }
+        assert_eq!(out, "Hello <b>there</b>");
+    }
+}

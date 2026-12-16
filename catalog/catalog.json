@@ -1,0 +1,435 @@
+{
+  "version": 1,
+  "updated": "2026-12-16",
+  "models": [
+    {
+      "id": "spark",
+      "name": "Spark",
+      "real": "Qwen3 1.7B",
+      "tagline": "Tiny and quick",
+      "summary": "A small, fast helper that runs on almost any computer.",
+      "goodFor": [
+        "chat",
+        "homework"
+      ],
+      "family": true,
+      "params": 1.7,
+      "license": "Apache 2.0",
+      "licenseUrl": "https://www.apache.org/licenses/LICENSE-2.0",
+      "restrictive": false,
+      "source": "hf",
+      "repo": "bartowski/Qwen_Qwen3-1.7B-GGUF",
+      "files": [
+        {
+          "quant": "Q3_K_M",
+          "file": "Qwen_Qwen3-1.7B-Q3_K_M.gguf",
+          "size": 1073242528,
+          "sha256": "d544d30dbb7b2f608775d69c939a9b8d89c45df2be1a5ad1390ddc1bd7f8d6f5"
+        },
+        {
+          "quant": "Q4_K_M",
+          "file": "Qwen_Qwen3-1.7B-Q4_K_M.gguf",
+          "size": 1282439584,
+          "sha256": "72c5c3cb38fa32d5256e2fe30d03e7a64c6c79e668ad84057e3bd66e250b24fb"
+        },
+        {
+          "quant": "Q5_K_M",
+          "file": "Qwen_Qwen3-1.7B-Q5_K_M.gguf",
+          "size": 1471805856,
+          "sha256": "4287aca1b231f27dbd20012c4bf9693c89b6c849dc02b7027096da54564d4037"
+        },
+        {
+          "quant": "Q6_K",
+          "file": "Qwen_Qwen3-1.7B-Q6_K.gguf",
+          "size": 1673007520,
+          "sha256": "95aec3c8e76caf949b5a7a3b02adbb7e307eb0aa55880f6a6f9fb5f46abe6d4f"
+        },
+        {
+          "quant": "Q8_0",
+          "file": "Qwen_Qwen3-1.7B-Q8_0.gguf",
+          "size": 2165039520,
+          "sha256": "74bb7c53538ab2cc81b93f0c64da14a503159de68cff3c6770428d3850479db3"
+        }
+      ],
+      "color": "#7BE0A8"
+    },
+    {
+      "id": "swift",
+      "name": "Swift",
+      "real": "Llama 3.2 3B",
+      "tagline": "Quickest replies",
+      "summary": "Snappy everyday answers from Meta's small Llama.",
+      "goodFor": [
+        "chat",
+        "homework"
+      ],
+      "family": true,
+      "params": 3.2,
+      "license": "Llama 3.2 Licence",
+      "licenseUrl": "https://www.llama.com/llama3_2/license/",
+      "restrictive": true,
+      "source": "ollama",
+      "repo": "library/llama3.2",
+      "files": [
+        {
+          "quant": "Q4_K_M",
+          "file": "3b",
+          "size": 2019393189,
+          "sha256": null
+        }
+      ],
+      "color": "#5FD4E8"
+    },
+    {
+      "id": "pip",
+      "name": "Pip",
+      "real": "Gemma 3 4B",
+      "tagline": "Kind and clear",
+      "summary": "Gentle, clear explanations. Great for younger users.",
+      "goodFor": [
+        "chat",
+        "homework",
+        "stories"
+      ],
+      "family": true,
+      "params": 3.9,
+      "license": "Gemma Terms",
+      "licenseUrl": "https://ai.google.dev/gemma/terms",
+      "restrictive": true,
+      "source": "hf",
+      "repo": "bartowski/google_gemma-3-4b-it-GGUF",
+      "files": [
+        {
+          "quant": "Q3_K_M",
+          "file": "google_gemma-3-4b-it-Q3_K_M.gguf",
+          "size": 2098323872,
+          "sha256": "459112810fe05bafcf697d21a8050eb9ce5860688f28e9cb406c19e158637c5f"
+        },
+        {
+          "quant": "Q4_K_M",
+          "file": "google_gemma-3-4b-it-Q4_K_M.gguf",
+          "size": 2489758112,
+          "sha256": "4996030242583a40aa151ff93f49ed787ac8c25e4120c3ae4588b2e2a7d1ae94"
+        },
+        {
+          "quant": "Q5_K_M",
+          "file": "google_gemma-3-4b-it-Q5_K_M.gguf",
+          "size": 2829562272,
+          "sha256": "7b2da98f1f31f3467ca8812122809ff6da3fa3f33bd181b350b9a21996db6cef"
+        },
+        {
+          "quant": "Q6_K",
+          "file": "google_gemma-3-4b-it-Q6_K.gguf",
+          "size": 3190604192,
+          "sha256": "ee175bbd0c5ab8b3fdc9b707c98df2d0086d5b22e4d79e4dbeec927385b8c659"
+        },
+        {
+          "quant": "Q8_0",
+          "file": "google_gemma-3-4b-it-Q8_0.gguf",
+          "size": 4130226592,
+          "sha256": "0bce184b82f70ef6f1fb12c8d4984844baaa0bad0f4aae7150e443f803c4f509"
+        }
+      ],
+      "color": "#F7A8C8"
+    },
+    {
+      "id": "sage",
+      "name": "Sage",
+      "real": "Qwen3 8B",
+      "tagline": "Best all-rounder",
+      "summary": "Smart at almost everything: questions, writing, planning.",
+      "goodFor": [
+        "chat",
+        "homework",
+        "coding",
+        "languages"
+      ],
+      "family": true,
+      "params": 8.2,
+      "license": "Apache 2.0",
+      "licenseUrl": "https://www.apache.org/licenses/LICENSE-2.0",
+      "restrictive": false,
+      "source": "hf",
+      "repo": "Qwen/Qwen3-8B-GGUF",
+      "files": [
+        {
+          "quant": "Q4_K_M",
+          "file": "Qwen3-8B-Q4_K_M.gguf",
+          "size": 5027783488,
+          "sha256": "d98cdcbd03e17ce47681435b5150e34c1417f50b5c0019dd560e4882c5745785"
+        },
+        {
+          "quant": "Q5_K_M",
+          "file": "Qwen3-8B-Q5_K_M.gguf",
+          "size": 5851112224,
+          "sha256": "068bae163faa96ad48032daf4e071a6a28fe67d8dcc95367609c2ff165e52738"
+        },
+        {
+          "quant": "Q6_K",
+          "file": "Qwen3-8B-Q6_K.gguf",
+          "size": 6725899040,
+          "sha256": "cb042ccd76795a8830d6be6bd4165245847cc68e41797b13bd61aed4c2cfbce6"
+        },
+        {
+          "quant": "Q8_0",
+          "file": "Qwen3-8B-Q8_0.gguf",
+          "size": 8709518112,
+          "sha256": "408b955510e196121c1c375201744783b5c9a43c7956d73fc78df54c66e883d6"
+        }
+      ],
+      "color": "#FF7A3D"
+    },
+    {
+      "id": "byte",
+      "name": "Byte",
+      "real": "Qwen2.5 Coder 7B",
+      "tagline": "Writes code",
+      "summary": "Explains and writes code in many languages.",
+      "goodFor": [
+        "coding"
+      ],
+      "family": false,
+      "params": 7.6,
+      "license": "Apache 2.0",
+      "licenseUrl": "https://www.apache.org/licenses/LICENSE-2.0",
+      "restrictive": false,
+      "source": "hf",
+      "repo": "bartowski/Qwen2.5-Coder-7B-Instruct-GGUF",
+      "files": [
+        {
+          "quant": "Q3_K_M",
+          "file": "Qwen2.5-Coder-7B-Instruct-Q3_K_M.gguf",
+          "size": 3808391968,
+          "sha256": "be81e2dafa06d02825dd3a20142c14af0e89087de1b7ce15fbc56f0d8dc8f6b6"
+        },
+        {
+          "quant": "Q4_K_M",
+          "file": "Qwen2.5-Coder-7B-Instruct-Q4_K_M.gguf",
+          "size": 4683074336,
+          "sha256": "1664fccab734674a50763490a8c6931b70e3f2f8ec10031b54806d30e5f956b6"
+        },
+        {
+          "quant": "Q5_K_M",
+          "file": "Qwen2.5-Coder-7B-Instruct-Q5_K_M.gguf",
+          "size": 5444832032,
+          "sha256": "98266f7c5ada4873f0a4d117e9fd61f374d1b136542a0f613cb63e4535607a89"
+        },
+        {
+          "quant": "Q6_K",
+          "file": "Qwen2.5-Coder-7B-Instruct-Q6_K.gguf",
+          "size": 6254199584,
+          "sha256": "62197abf47f1a46b8d775244024e845e79ce722d5fafe50d00437c955e52046a"
+        },
+        {
+          "quant": "Q8_0",
+          "file": "Qwen2.5-Coder-7B-Instruct-Q8_0.gguf",
+          "size": 8098525984,
+          "sha256": "ddabea51a3751a6412f06a8beaf9818a3e3e6931596337458407726220097071"
+        }
+      ],
+      "color": "#A98BFF"
+    },
+    {
+      "id": "breeze",
+      "name": "Breeze",
+      "real": "Mistral 7B",
+      "tagline": "Light and lively",
+      "summary": "A classic, fast 7B chat model from Mistral.",
+      "goodFor": [
+        "chat",
+        "stories"
+      ],
+      "family": false,
+      "params": 7.2,
+      "license": "Apache 2.0",
+      "licenseUrl": "https://www.apache.org/licenses/LICENSE-2.0",
+      "restrictive": false,
+      "source": "ollama",
+      "repo": "library/mistral",
+      "files": [
+        {
+          "quant": "Q4_K_M",
+          "file": "7b",
+          "size": 4372812000,
+          "sha256": null
+        }
+      ],
+      "color": "#8DB8FF"
+    },
+    {
+      "id": "muse",
+      "name": "Muse",
+      "real": "Gemma 3 12B",
+      "tagline": "Most creative",
+      "summary": "Rich stories, poems and ideas.",
+      "goodFor": [
+        "stories",
+        "chat",
+        "languages"
+      ],
+      "family": true,
+      "params": 12.0,
+      "license": "Gemma Terms",
+      "licenseUrl": "https://ai.google.dev/gemma/terms",
+      "restrictive": true,
+      "source": "hf",
+      "repo": "bartowski/google_gemma-3-12b-it-GGUF",
+      "files": [
+        {
+          "quant": "Q3_K_M",
+          "file": "google_gemma-3-12b-it-Q3_K_M.gguf",
+          "size": 6008614944,
+          "sha256": "b566ae4850815706bbaa9105efa0e722421544aa41999424924d61f915ea868e"
+        },
+        {
+          "quant": "Q4_K_M",
+          "file": "google_gemma-3-12b-it-Q4_K_M.gguf",
+          "size": 7300575264,
+          "sha256": "fc57f67efa46d711c346e587cbef7d049e95f3df8db2eb2271153343ef0acc7b"
+        },
+        {
+          "quant": "Q5_K_M",
+          "file": "google_gemma-3-12b-it-Q5_K_M.gguf",
+          "size": 8444833824,
+          "sha256": "13d44e37860489806f575deb0b219c6058c9421fe1982a9311a0e367c4e8f444"
+        },
+        {
+          "quant": "Q6_K",
+          "file": "google_gemma-3-12b-it-Q6_K.gguf",
+          "size": 9660608544,
+          "sha256": "a1385c0fd73b8fcb560bf55f9e1870346292a096476a2b9372aa04bd0aeae1d0"
+        },
+        {
+          "quant": "Q8_0",
+          "file": "google_gemma-3-12b-it-Q8_0.gguf",
+          "size": 12509949984,
+          "sha256": "da78c6801f4fae0061780cdd0c12cf7b1deb4459587dca1c2d3c1c11528b60e1"
+        }
+      ],
+      "color": "#FFC857"
+    },
+    {
+      "id": "atlas",
+      "name": "Atlas",
+      "real": "Qwen3 14B",
+      "tagline": "Deep thinker",
+      "summary": "Careful, detailed answers for hard questions.",
+      "goodFor": [
+        "chat",
+        "coding",
+        "homework"
+      ],
+      "family": false,
+      "params": 14.8,
+      "license": "Apache 2.0",
+      "licenseUrl": "https://www.apache.org/licenses/LICENSE-2.0",
+      "restrictive": false,
+      "source": "hf",
+      "repo": "Qwen/Qwen3-14B-GGUF",
+      "files": [
+        {
+          "quant": "Q4_K_M",
+          "file": "Qwen3-14B-Q4_K_M.gguf",
+          "size": 9001752960,
+          "sha256": "500a8806e85ee9c83f3ae08420295592451379b4f8cf2d0f41c15dffeb6b81f0"
+        },
+        {
+          "quant": "Q5_K_M",
+          "file": "Qwen3-14B-Q5_K_M.gguf",
+          "size": 10514569568,
+          "sha256": "e7c9aba1129ca2936be9eca01419d9f86af40e08caa01230d5574b34d08e3e31"
+        },
+        {
+          "quant": "Q6_K",
+          "file": "Qwen3-14B-Q6_K.gguf",
+          "size": 12121937248,
+          "sha256": "ec1f1d1421d7636a23e17645cac6fda39ee4b5f1f11e42eb09238089705ef699"
+        },
+        {
+          "quant": "Q8_0",
+          "file": "Qwen3-14B-Q8_0.gguf",
+          "size": 15698533728,
+          "sha256": "a0dfe649137410b7d82f06a209240508e218f32f5b6fd81b69d6932160cfcd9d"
+        }
+      ],
+      "color": "#FF8F5A"
+    },
+    {
+      "id": "oracle",
+      "name": "Oracle",
+      "real": "Qwen3 32B",
+      "tagline": "Very smart",
+      "summary": "Top-tier answers. Needs a strong computer.",
+      "goodFor": [
+        "chat",
+        "coding"
+      ],
+      "family": false,
+      "params": 32.8,
+      "license": "Apache 2.0",
+      "licenseUrl": "https://www.apache.org/licenses/LICENSE-2.0",
+      "restrictive": false,
+      "source": "hf",
+      "repo": "Qwen/Qwen3-32B-GGUF",
+      "files": [
+        {
+          "quant": "Q4_K_M",
+          "file": "Qwen3-32B-Q4_K_M.gguf",
+          "size": 19762149024,
+          "sha256": "efd971561896866f0e910cce52761ca77b1b138090c7f15fe284676d57d1f689"
+        },
+        {
+          "quant": "Q5_K_M",
+          "file": "Qwen3-32B-Q5_K_M.gguf",
+          "size": 23214831232,
+          "sha256": "82ec20068a0cc9388ffc93eb968015b0941931d0ff65a216baba5b4824d2a966"
+        },
+        {
+          "quant": "Q6_K",
+          "file": "Qwen3-32B-Q6_K.gguf",
+          "size": 26883306112,
+          "sha256": "c4c7c3cb6da260df1fe1d3cfd090a32dc7cc348f1278158be18e301f390d6f6e"
+        },
+        {
+          "quant": "Q8_0",
+          "file": "Qwen3-32B-Q8_0.gguf",
+          "size": 34817718912,
+          "sha256": "2c50eb8aad05047dbf24fa014eb621adf552e14176cabe0c5db4ef38c91e2169"
+        }
+      ],
+      "color": "#E8E3D9"
+    },
+    {
+      "id": "titan",
+      "name": "Titan",
+      "real": "Llama 3.3 70B",
+      "tagline": "Smartest",
+      "summary": "The big one. Needs a very big computer.",
+      "goodFor": [
+        "chat"
+      ],
+      "family": false,
+      "params": 70.6,
+      "license": "Llama 3.3 Licence",
+      "licenseUrl": "https://www.llama.com/llama3_3/license/",
+      "restrictive": true,
+      "source": "hf",
+      "repo": "bartowski/Llama-3.3-70B-Instruct-GGUF",
+      "files": [
+        {
+          "quant": "Q3_K_M",
+          "file": "Llama-3.3-70B-Instruct-Q3_K_M.gguf",
+          "size": 34267499488,
+          "sha256": "50221eecf9fd26481a55804e74581123f3a175cc589d044bee3306bc53f137c1"
+        },
+        {
+          "quant": "Q4_K_M",
+          "file": "Llama-3.3-70B-Instruct-Q4_K_M.gguf",
+          "size": 42520398816,
+          "sha256": "32df3baccb556f9840059b2528b2dee4d3d516b24afdfb9d0c56ff5f63e3a664"
+        }
+      ],
+      "color": "#C9CBD1"
+    }
+  ]
+}

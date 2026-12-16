@@ -1,0 +1,172 @@
+import { useEffect, useRef, useState } from 'react';
+import { api } from '../api';
+import { Heart } from '../components/Heart';
+import { IconChevron, IconLock, IconStop, IconUp } from '../components/Icons';
+import { Markdown } from '../components/Markdown';
+import { useApp, type Turn } from '../store';
+
+const STARTERS: Record<string, string[]> = {
+  friend: ["Explain black holes like I'm 8", 'Plan a picnic', 'Tell me a fun fact'],
+  homework: ['Help me with fractions', 'How do plants make food?', 'Check my spelling'],
+  stories: ['A dragon who is afraid of the dark', 'A robot learns to dance', 'A mystery at school'],
+  ideas: ['Names for my cat', 'Rainy day activities', 'Science fair ideas'],
+  precise: ['What is the capital of Peru?', 'How many bones are in the body?', 'Convert 5 miles to km'],
+  code: ['Write a Python to-do list', 'Explain what an API is', 'Fix this JavaScript bug'],
+};
+
+function HelpCard() {
+  return (
+    <div className="help-card rise" role="alert">
+      <b>It sounds like things are hard right now.</b>
+      <p>Please talk to a grown-up you trust, like a parent, teacher or school counsellor. You are not alone.</p>
+      <p className="mono" style={{ fontSize: 13, color: 'var(--soft)' }}>
+        Australia · Kids Helpline 1800 55 1800<br />
+        USA · call or text 988<br />
+        UK · Childline 0800 1111<br />
+        Anywhere · findahelpline.com
+      </p>
+    </div>
+  );
+}
+
+function Bot({ turn, color }: { turn: Turn; color: string }) {
+  const [copied, setCopied] = useState(false);
+  if (turn.help) return <HelpCard />;
+  return (
+    <div className="msg-bot rise">
+      <Heart size={26} color={color} mode="still" />
+      <div className="body">
+        <Markdown text={turn.text} />
+        <div className="meta">
+          {turn.meta && <span>{turn.meta}</span>}
+          <button onClick={() => { navigator.clipboard.writeText(turn.text); setCopied(true); setTimeout(() => setCopied(false), 1500); }}>
+            {copied ? 'Copied' : 'Copy'}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function Chat() {
+  const { models, activeId, turns, busy, stream, error, settings, engineProgress, send, go } = useApp();
+  const [text, setText] = useState('');
+  const end = useRef<HTMLDivElement>(null);
+  const box = useRef<HTMLTextAreaElement>(null);
+  const model = models.find((m) => m.id === activeId);
+
+  useEffect(() => {
+    end.current?.scrollIntoView({ block: 'end' });
+  }, [turns.length, stream, busy]);
+
+  useEffect(() => {
+    if (!busy) box.current?.focus();
+  }, [busy, activeId]);
+
+  if (!model) {
+    return (
+      <section className="screen center" style={{ gap: 32 }}>
+        <Heart size={120} ripple />
+        <h2 style={{ fontSize: 34 }}>Pick a brain to chat with.</h2>
+        <button className="btn" onClick={() => go('pick')}>See brains</button>
+      </section>
+    );
+  }
+
+  const submit = () => {
+    if (!text.trim() || busy) return;
+    send(text);
+    setText('');
+  };
+  const preset = settings?.tune.preset ?? 'friend';
+  const empty = turns.length === 0 && !busy;
+
+  return (
+    <section className="screen">
+      <header className="bar">
+        <button className="pill" onClick={() => go('pick')} aria-label={`Brain: ${model.name}. Change`}>
+          <Heart size={22} color={model.color} mode="still" />
+          {model.name}
+          <span className="mono muted" style={{ fontWeight: 400, fontSize: 12 }}>{model.real}</span>
+          <IconChevron />
+        </button>
+        <span className="private"><IconLock />Stays on this computer</span>
+      </header>
+
+      <div className="thread scroll">
+        <div className="col">
+          {empty && (
+            <div className="hello">
+              <div className="rise"><Heart size={112} color={model.color} /></div>
+              <h2 className="rise" style={{ animationDelay: '.08s' }}>Hi, I'm {model.name}.</h2>
+              <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: 10 }}>
+                {(STARTERS[preset] ?? STARTERS.friend).map((s, i) => (
+                  <button key={s} className="starter rise" style={{ animationDelay: `${0.16 + i * 0.06}s` }} onClick={() => send(s)}>
+                    <i />{s}
+                  </button>
+                ))}
+              </div>
+              <p className="ai-note rise" style={{ animationDelay: '.4s' }}>You're chatting with an AI. It can make mistakes.</p>
+            </div>
+          )}
+
+          {turns.map((t, i) =>
+            t.role === 'user' ? <div className="msg-user" key={i}>{t.text}</div> : <Bot key={i} turn={t} color={model.color} />,
+          )}
+
+          {busy && busy !== 'streaming' && (
+            <div className="msg-bot" aria-live="polite">
+              <Heart size={26} color={model.color} mode="think" />
+              <div className="body" style={{ justifyContent: 'center' }}>
+                {busy === 'engine' ? (
+                  <span className="phase">Setting up the AI engine, first time only · {Math.round(engineProgress * 100)}%</span>
+                ) : busy === 'waking' ? (
+                  <span className="phase">Waking up {model.name}…</span>
+                ) : (
+                  <span className="dots" aria-label="Thinking"><i /><i /><i /></span>
+                )}
+              </div>
+            </div>
+          )}
+          {busy === 'streaming' && (
+            <div className="msg-bot">
+              <Heart size={26} color={model.color} mode="think" />
+              <div className="body"><Markdown text={stream} caret /></div>
+            </div>
+          )}
+          {error && <p className="error rise" role="alert">{error}</p>}
+          <div ref={end} />
+        </div>
+      </div>
+
+      <div className="composer">
+        <div className="box">
+          <label className="sr" htmlFor="msg">Message</label>
+          <textarea
+            id="msg"
+            ref={box}
+            rows={1}
+            value={text}
+            placeholder={`Ask ${model.name} anything`}
+            onChange={(e) => {
+              setText(e.target.value);
+              e.target.style.height = 'auto';
+              e.target.style.height = `${e.target.scrollHeight}px`;
+            }}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && !e.shiftKey) {
+                e.preventDefault();
+                submit();
+              }
+            }}
+          />
+          {busy ? (
+            <button className="send stop" aria-label="Stop" onClick={() => api.stop()}><IconStop /></button>
+          ) : (
+            <button className="send" aria-label="Send" disabled={!text.trim()} onClick={submit}><IconUp /></button>
+          )}
+        </div>
+      </div>
+    </section>
+  );
+}
