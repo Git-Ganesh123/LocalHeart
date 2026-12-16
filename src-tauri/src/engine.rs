@@ -69,6 +69,32 @@ impl Engine {
             ((share * 48.0) as u32).to_string()
         };
 
+        // If the graphics chip can't take it, try again on the processor alone.
+        let mut tries = vec![gpu_layers];
+        if tries[0] != "0" {
+            tries.push("0".to_string());
+        }
+        let mut last = String::new();
+        for layers in tries {
+            match self.launch(bin, m, ctx, &layers, port, hw, local).await {
+                Ok(p) => return Ok(p),
+                Err(e) => last = e,
+            }
+        }
+        Err(last)
+    }
+
+    async fn launch(
+        &mut self,
+        bin: &Path,
+        m: &LocalModel,
+        ctx: u32,
+        gpu_layers: &str,
+        port: u16,
+        hw: &Hardware,
+        local: &reqwest::Client,
+    ) -> Result<u16, String> {
+        self.stop().await;
         let mut cmd = Command::new(bin);
         cmd.args([
             "-m",
@@ -82,7 +108,7 @@ impl Engine {
             "-c",
             &ctx.to_string(),
             "-ngl",
-            &gpu_layers,
+            gpu_layers,
             "-t",
             &hw.threads.to_string(),
         ])
@@ -150,6 +176,8 @@ pub fn installed(data: &Path) -> Option<PathBuf> {
 #[derive(Deserialize)]
 struct Release {
     tag_name: String,
+    #[serde(default)]
+    draft: bool,
     assets: Vec<Asset>,
 }
 
@@ -157,8 +185,13 @@ struct Release {
 struct Asset {
     name: String,
     browser_download_url: String,
+    #[serde(default)]
     size: u64,
 }
+
+/// A build we have tested. Used when GitHub's list can't be read
+/// (rate limits, odd releases), so chat never dead-ends.
+const KNOWN_GOOD: &str = "b12939";
 
 /// Which release files fit this computer, best first.
 fn wanted(hw: &Hardware) -> Vec<Vec<&'static str>> {
@@ -179,70 +212,173 @@ fn wanted(hw: &Hardware) -> Vec<Vec<&'static str>> {
     }
 }
 
+/// Plain file names for the tested build, no list needed.
+fn known_good(hw: &Hardware) -> Vec<String> {
+    let t = KNOWN_GOOD;
+    let n = match (hw.os.as_str(), hw.arch.as_str(), hw.backend.as_str()) {
+        ("macos", "aarch64", _) => vec!["bin-macos-arm64.tar.gz"],
+        ("macos", _, _) => vec!["bin-macos-x64.tar.gz"],
+        ("windows", "aarch64", _) => vec!["bin-win-cpu-arm64.zip"],
+        ("windows", _, "cuda") => vec!["bin-win-vulkan-x64.zip", "bin-win-cpu-x64.zip"],
+        ("windows", _, _) => vec!["bin-win-cpu-x64.zip"],
+        ("linux", "aarch64", _) => vec!["bin-ubuntu-arm64.tar.gz"],
+        ("linux", _, "cpu") => vec!["bin-ubuntu-x64.tar.gz"],
+        ("linux", _, _) => vec!["bin-ubuntu-vulkan-x64.tar.gz", "bin-ubuntu-x64.tar.gz"],
+        _ => vec![],
+    };
+    n.iter().map(|s| format!("llama-{t}-{s}")).collect()
+}
+
+fn is_archive(n: &str) -> bool {
+    n.ends_with(".zip") || n.ends_with(".tar.gz")
+}
+
 fn find<'a>(assets: &'a [Asset], parts: &[&str]) -> Option<&'a Asset> {
     assets.iter().find(|a| {
         let n = a.name.as_str();
-        n.starts_with("llama-")
-            && parts.iter().all(|p| n.contains(p))
-            && (n.ends_with(".zip") || n.ends_with(".tar.gz"))
+        n.starts_with("llama-") && parts.iter().all(|p| n.contains(p)) && is_archive(n)
     })
 }
 
+/// One thing to try: a folder name plus the files that make it up.
+struct Candidate {
+    tag: String,
+    files: Vec<Asset>,
+}
+
+/// Every build worth trying, best first. llama.cpp marks its nightly
+/// builds as pre-releases, so "latest" alone is not enough: we scan the
+/// recent list and take the newest release that has a file for us.
+fn candidates(releases: &[Release], hw: &Hardware) -> Vec<Candidate> {
+    let mut out = vec![];
+    for rel in releases.iter().filter(|r| !r.draft) {
+        for parts in wanted(hw) {
+            let Some(asset) = find(&rel.assets, &parts) else { continue };
+            let mut files = vec![asset.clone()];
+            // NVIDIA builds on Windows need the CUDA runtime next to them.
+            if asset.name.contains("cuda") {
+                let ver = asset
+                    .name
+                    .split("cuda-")
+                    .nth(1)
+                    .and_then(|s| s.split('-').next())
+                    .unwrap_or("");
+                match rel
+                    .assets
+                    .iter()
+                    .find(|a| a.name.starts_with("cudart-") && a.name.contains(ver))
+                {
+                    Some(rt) => files.push(rt.clone()),
+                    None => continue,
+                }
+            }
+            out.push(Candidate { tag: rel.tag_name.clone(), files });
+            break;
+        }
+        if out.len() >= 3 {
+            break;
+        }
+    }
+    out
+}
+
+fn fallback(hw: &Hardware) -> Vec<Candidate> {
+    known_good(hw)
+        .into_iter()
+        .map(|name| Candidate {
+            tag: KNOWN_GOOD.into(),
+            files: vec![Asset {
+                browser_download_url: format!(
+                    "https://github.com/ggml-org/llama.cpp/releases/download/{KNOWN_GOOD}/{name}"
+                ),
+                name,
+                size: 0,
+            }],
+        })
+        .collect()
+}
+
 /// Downloads and unpacks llama-server. `progress` gets 0.0..=1.0.
+/// Tries several builds and retries each, so a single bad file or a busy
+/// GitHub doesn't stop anyone from chatting.
 pub async fn install(
     client: &reqwest::Client,
     data: &Path,
     hw: &Hardware,
     progress: impl Fn(f32),
 ) -> Result<PathBuf, String> {
-    let rel: Release = net::get(
+    net::online()?;
+    let mut list = match net::get(
         client,
-        "https://api.github.com/repos/ggml-org/llama.cpp/releases/latest",
+        "https://api.github.com/repos/ggml-org/llama.cpp/releases?per_page=20",
     )
-    .await?
-    .json()
     .await
-    .map_err(|_| "Couldn't read the engine release list.".to_string())?;
-
-    let asset = wanted(hw)
-        .iter()
-        .find_map(|parts| find(&rel.assets, parts))
-        .cloned()
-        .ok_or("No AI engine is published for this computer yet.")?;
-    let mut files = vec![asset.clone()];
-    // NVIDIA builds on Windows need the CUDA runtime next to them.
-    if asset.name.contains("cuda") {
-        let ver = asset
-            .name
-            .split("cuda-")
-            .nth(1)
-            .and_then(|s| s.split('-').next())
-            .unwrap_or("");
-        if let Some(rt) = rel
-            .assets
-            .iter()
-            .find(|a| a.name.starts_with("cudart-") && a.name.contains(ver))
-        {
-            files.push(rt.clone());
+    {
+        Ok(r) => r
+            .json::<Vec<Release>>()
+            .await
+            .map(|rels| candidates(&rels, hw))
+            .unwrap_or_default(),
+        Err(_) => vec![],
+    };
+    for f in fallback(hw) {
+        if !list.iter().any(|c| c.tag == f.tag) {
+            list.push(f);
         }
     }
+    if list.is_empty() {
+        return Err("This computer type isn't supported yet.".into());
+    }
 
-    let dir = data.join("engine").join(&rel.tag_name);
+    let mut last = String::new();
+    for c in &list {
+        for attempt in 0..2 {
+            if attempt > 0 {
+                tokio::time::sleep(Duration::from_secs(2)).await;
+            }
+            match fetch_build(client, data, c, &progress).await {
+                Ok(bin) => return Ok(bin),
+                Err(e) => last = e,
+            }
+        }
+    }
+    Err(if last.is_empty() {
+        "Couldn't get the AI engine. Check the internet and try again.".into()
+    } else {
+        format!("Couldn't get the AI engine ({last}). Try again in a minute.")
+    })
+}
+
+async fn fetch_build(
+    client: &reqwest::Client,
+    data: &Path,
+    c: &Candidate,
+    progress: &impl Fn(f32),
+) -> Result<PathBuf, String> {
+    let dir = data.join("engine").join(&c.tag);
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
-    let total: u64 = files.iter().map(|a| a.size).sum::<u64>().max(1);
+    let mut total: u64 = c.files.iter().map(|a| a.size).sum();
     let mut got = 0u64;
-    for a in &files {
+    for a in &c.files {
         let archive = dir.join(&a.name);
         let mut out = std::fs::File::create(&archive).map_err(|e| e.to_string())?;
-        let mut s = net::get(client, &a.browser_download_url)
-            .await?
-            .bytes_stream();
-        while let Some(chunk) = s.next().await {
-            let chunk = chunk.map_err(|_| "Lost the connection.".to_string())?;
+        let resp = net::get(client, &a.browser_download_url).await?;
+        if a.size == 0 {
+            total += resp.content_length().unwrap_or(0);
+        }
+        let mut s = resp.bytes_stream();
+        loop {
+            let chunk = match tokio::time::timeout(Duration::from_secs(60), s.next()).await {
+                Ok(Some(c)) => c.map_err(|_| "lost the connection".to_string())?,
+                Ok(None) => break,
+                Err(_) => return Err("the connection went quiet".into()),
+            };
             out.write_all(&chunk).map_err(|e| e.to_string())?;
             got += chunk.len() as u64;
-            progress(got as f32 / total as f32);
+            if total > 0 {
+                progress((got as f32 / total as f32).min(1.0));
+            }
         }
         drop(out);
         let (arch, d) = (archive.clone(), dir.clone());
@@ -252,7 +388,7 @@ pub async fn install(
         let _ = std::fs::remove_file(&archive);
     }
 
-    let bin = locate(&dir).ok_or("The engine download was missing a file.")?;
+    let bin = locate(&dir).ok_or("the download was missing a file")?;
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
@@ -268,6 +404,21 @@ pub async fn install(
                 }
             }
         }
+    }
+    // Make sure it actually starts on this computer before we keep it.
+    let mut cmd = Command::new(&bin);
+    #[cfg(windows)]
+    cmd.creation_flags(0x0800_0000);
+    let ok = cmd
+        .arg("--version")
+        .current_dir(bin.parent().unwrap())
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .kill_on_drop(true)
+        .status();
+    match tokio::time::timeout(Duration::from_secs(20), ok).await {
+        Ok(Ok(st)) if st.success() => {}
+        _ => return Err("the engine wouldn't start here".into()),
     }
     let rel_path = bin
         .strip_prefix(data.join("engine"))
@@ -305,4 +456,63 @@ fn locate(dir: &Path) -> Option<PathBuf> {
         }
     }
     None
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn rel(tag: &str, pre_assets: &[&str]) -> Release {
+        Release {
+            tag_name: tag.into(),
+            draft: false,
+            assets: pre_assets
+                .iter()
+                .map(|n| Asset { name: n.to_string(), browser_download_url: String::new(), size: 1 })
+                .collect(),
+        }
+    }
+
+    fn mac() -> Hardware {
+        let mut h = crate::hardware::Hardware::default();
+        h.os = "macos".into();
+        h.arch = "aarch64".into();
+        h.backend = "metal".into();
+        h
+    }
+
+    #[test]
+    fn skips_releases_without_our_file() {
+        // A tagged release with only source files, then a nightly build.
+        let rels = vec![
+            rel("v0.7.0", &["source.zip", "source.tar.gz", "llama.cpp-v0.7.0.tar.gz"]),
+            rel("b12939", &["llama-b12939-bin-macos-arm64.tar.gz", "llama-b12939-bin-macos-x64.tar.gz"]),
+        ];
+        let c = candidates(&rels, &mac());
+        assert_eq!(c[0].tag, "b12939");
+        assert_eq!(c[0].files[0].name, "llama-b12939-bin-macos-arm64.tar.gz");
+        assert!(!fallback(&mac()).is_empty());
+    }
+
+    /// Real download. Run with: cargo test real_install -- --ignored
+    #[tokio::test]
+    #[ignore]
+    async fn real_install() {
+        let mut hw = Hardware::default();
+        hw.os = std::env::consts::OS.into();
+        hw.arch = std::env::consts::ARCH.into();
+        hw.backend = "cpu".into();
+        let dir = std::env::temp_dir().join("lh-engine-test");
+        let _ = std::fs::remove_dir_all(&dir);
+        // Behind a TLS-inspecting proxy, trust its CA too.
+        let mut b = reqwest::Client::builder().user_agent("LocalHeart-test");
+        if let Ok(pem) = std::env::var("EXTRA_CA").and_then(|p| std::fs::read(p).map_err(|_| std::env::VarError::NotPresent)) {
+            for c in reqwest::Certificate::from_pem_bundle(&pem).unwrap() {
+                b = b.add_root_certificate(c);
+            }
+        }
+        let bin = install(&b.build().unwrap(), &dir, &hw, |_| {}).await.unwrap();
+        assert!(bin.exists());
+        assert_eq!(installed(&dir).unwrap(), bin);
+    }
 }

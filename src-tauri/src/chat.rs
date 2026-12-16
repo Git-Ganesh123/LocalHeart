@@ -2,6 +2,7 @@
 
 use crate::settings::{self, FAMILY_PRESETS};
 use crate::{db, engine, AppState};
+
 use futures_util::StreamExt;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -16,6 +17,9 @@ pub struct SendRequest {
     pub conversation_id: Option<String>,
     pub model_id: String,
     pub text: String,
+    /// Sending the same question again after a failure: don't save it twice.
+    #[serde(default)]
+    pub retry: bool,
 }
 
 #[derive(Serialize, Clone)]
@@ -81,8 +85,14 @@ pub async fn send(
     let history = {
         let db = state.db();
         db::ensure_conversation(&db, &conv, &title, &model.id).map_err(|e| e.to_string())?;
-        let h = db::messages(&db, &conv).map_err(|e| e.to_string())?;
-        db::add_message(&db, &conv, "user", &text, None).map_err(|e| e.to_string())?;
+        let mut h = db::messages(&db, &conv).map_err(|e| e.to_string())?;
+        let again = req.retry
+            && h.last().map(|m| m.role == "user" && m.content == text).unwrap_or(false);
+        if again {
+            h.pop();
+        } else {
+            db::add_message(&db, &conv, "user", &text, None).map_err(|e| e.to_string())?;
+        }
         h
     };
     let _ = ch.send(ChatEvent::Started {
@@ -116,18 +126,21 @@ pub async fn send(
     let bin = match engine::installed(&state.data) {
         Some(b) => b,
         None => {
-            let _ = ch.send(ChatEvent::Phase {
-                phase: "engine".into(),
-                progress: Some(0.0),
-            });
+            let _ = ch.send(ChatEvent::Phase { phase: "engine".into(), progress: Some(0.0) });
+            // Someone else (a warm-up) may already be fetching it: show that progress too.
             let ch2 = ch.clone();
-            engine::install(&state.http, &state.data, &hw, move |p| {
-                let _ = ch2.send(ChatEvent::Phase {
-                    phase: "engine".into(),
-                    progress: Some(p),
-                });
-            })
-            .await?
+            let shared = app.clone();
+            let ticker = tokio::spawn(async move {
+                let st = shared.state::<AppState>();
+                loop {
+                    tokio::time::sleep(std::time::Duration::from_millis(300)).await;
+                    let p = st.engine_pct.load(std::sync::atomic::Ordering::Relaxed) as f32 / 1000.0;
+                    let _ = ch2.send(ChatEvent::Phase { phase: "engine".into(), progress: Some(p) });
+                }
+            });
+            let got = crate::get_engine(&state, |_| {}).await;
+            ticker.abort();
+            got?
         }
     };
 

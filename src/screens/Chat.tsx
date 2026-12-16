@@ -3,6 +3,7 @@ import { api } from '../api';
 import { Heart } from '../components/Heart';
 import { IconChevron, IconLock, IconStop, IconUp } from '../components/Icons';
 import { Markdown } from '../components/Markdown';
+import { FunFact } from '../components/FunFact';
 import { useApp, type Turn } from '../store';
 
 const STARTERS: Record<string, string[]> = {
@@ -49,7 +50,7 @@ function Bot({ turn, color }: { turn: Turn; color: string }) {
 }
 
 export function Chat() {
-  const { models, activeId, turns, busy, stream, error, settings, engineProgress, send, go } = useApp();
+  const { models, activeId, turns, busy, stream, error, settings, engineProgress, send, retry, go } = useApp();
   const [text, setText] = useState('');
   const end = useRef<HTMLDivElement>(null);
   const box = useRef<HTMLTextAreaElement>(null);
@@ -62,6 +63,11 @@ export function Chat() {
   useEffect(() => {
     if (!busy) box.current?.focus();
   }, [busy, activeId]);
+
+  // Start the engine while they type, so the first reply comes sooner.
+  useEffect(() => {
+    if (activeId && model?.status === 'ready') api.warmUp(activeId).catch(() => {});
+  }, [activeId, model?.status]);
 
   if (!model) {
     return (
@@ -115,11 +121,12 @@ export function Chat() {
           )}
 
           {busy && busy !== 'streaming' && (
+            <>
             <div className="msg-bot" aria-live="polite">
               <Heart size={26} color={model.color} mode="think" />
               <div className="body" style={{ justifyContent: 'center' }}>
                 {busy === 'engine' ? (
-                  <span className="phase">Setting up the AI engine, first time only · {Math.round(engineProgress * 100)}%</span>
+                  <span className="phase">Getting the AI engine ready, first time only · {Math.round(engineProgress * 100)}%</span>
                 ) : busy === 'waking' ? (
                   <span className="phase">Waking up {model.name}…</span>
                 ) : (
@@ -127,6 +134,8 @@ export function Chat() {
                 )}
               </div>
             </div>
+            {(busy === 'engine' || busy === 'waking') && <FunFact />}
+            </>
           )}
           {busy === 'streaming' && (
             <div className="msg-bot">
@@ -134,7 +143,14 @@ export function Chat() {
               <div className="body"><Markdown text={stream} caret /></div>
             </div>
           )}
-          {error && <p className="error rise" role="alert">{error}</p>}
+          {error && (
+            <div className="error-row rise" role="alert">
+              <p className="error">{error}</p>
+              {turns[turns.length - 1]?.role === 'user' && (
+                <button className="ghost" onClick={retry}>Try again</button>
+              )}
+            </div>
+          )}
           <div ref={end} />
         </div>
       </div>

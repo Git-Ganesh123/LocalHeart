@@ -38,7 +38,8 @@ interface State {
   say: (t: string) => void;
   getModel: (o: Offer, accepted: boolean) => Promise<void>;
   useModel: (id: string) => void;
-  send: (text: string) => Promise<void>;
+  send: (text: string, retry?: boolean) => Promise<void>;
+  retry: () => void;
   openConversation: (id: string | null) => Promise<void>;
   saveTune: (t: Tune) => Promise<void>;
 }
@@ -126,14 +127,22 @@ export const useApp = create<State>((set, get) => ({
     });
   },
 
-  send: async (text) => {
+  retry: () => {
+    const { turns, busy } = get();
+    const last = turns[turns.length - 1];
+    if (busy || !last || last.role !== 'user') return;
+    set({ turns: turns.slice(0, -1), error: null });
+    get().send(last.text, true);
+  },
+
+  send: async (text, retry = false) => {
     const { activeId, convId, busy } = get();
     text = text.trim();
     if (!text || busy || !activeId) return;
     set((s) => ({ turns: [...s.turns, { role: 'user', text }], busy: 'thinking', stream: '', error: null }));
     let reply = '';
     try {
-      const id = await api.send({ conversationId: convId, modelId: activeId, text }, (e) => {
+      const id = await api.send({ conversationId: convId, modelId: activeId, text, retry }, (e) => {
         switch (e.kind) {
           case 'started':
             set({ convId: e.conversationId });

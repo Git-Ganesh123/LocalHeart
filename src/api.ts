@@ -98,11 +98,12 @@ export const api = {
   pause: (id: string) => invoke<void>('pause_download', { id }),
   resume: (id: string) => invoke<void>('resume_download', { id }),
   remove: (id: string) => invoke<void>('remove_model', { id }),
-  send: (req: { conversationId: string | null; modelId: string; text: string }, onEvent: (e: ChatEvent) => void) => {
+  send: (req: { conversationId: string | null; modelId: string; text: string; retry?: boolean }, onEvent: (e: ChatEvent) => void) => {
     const ch = new Channel<ChatEvent>();
     ch.onmessage = onEvent;
     return invoke<string>('send_message', { req, onEvent: ch });
   },
+  warmUp: (id: string) => invoke<void>('warm_up', { id }),
   stop: () => invoke<void>('stop_reply'),
   conversations: () => invoke<Conversation[]>('list_conversations'),
   messages: (id: string) => invoke<Message[]>('get_messages', { id }),

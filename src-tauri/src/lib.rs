@@ -32,6 +32,9 @@ pub struct AppState {
     pub jobs: Mutex<HashMap<String, Arc<AtomicBool>>>,
     pub engine: tokio::sync::Mutex<engine::Engine>,
     pub stop: AtomicBool,
+    install_lock: tokio::sync::Mutex<()>,
+    /// Engine download progress in thousandths, shared by everyone waiting.
+    pub engine_pct: std::sync::atomic::AtomicU32,
 }
 
 impl AppState {
@@ -52,6 +55,23 @@ impl AppState {
 }
 
 type Res<T> = Result<T, String>;
+
+/// The engine, fetched once. Safe to call from several places at the same time.
+pub async fn get_engine(state: &AppState, progress: impl Fn(f32)) -> Res<PathBuf> {
+    if let Some(b) = engine::installed(&state.data) {
+        return Ok(b);
+    }
+    let _one_at_a_time = state.install_lock.lock().await;
+    if let Some(b) = engine::installed(&state.data) {
+        return Ok(b);
+    }
+    state.engine_pct.store(0, Ordering::Relaxed);
+    engine::install(&state.http, &state.data, &state.hardware(), |p| {
+        state.engine_pct.store((p * 1000.0) as u32, Ordering::Relaxed);
+        progress(p)
+    })
+    .await
+}
 
 fn err<E: ToString>(e: E) -> String {
     e.to_string()
@@ -120,6 +140,20 @@ async fn remove_model(state: State<'_, AppState>, id: String) -> Res<()> {
 }
 
 // ---------- chat ----------
+
+/// Loads a brain ahead of time so the first answer starts right away.
+#[tauri::command]
+async fn warm_up(state: State<'_, AppState>, id: String) -> Res<()> {
+    let m = db::model(&state.db(), &id).ok_or("Not found")?;
+    if m.status != "ready" || (state.family().enabled && !m.family) {
+        return Ok(());
+    }
+    let bin = get_engine(&state, |_| {}).await?;
+    let ctx = state.tune().params().ctx;
+    let hw = state.hardware();
+    let mut eng = state.engine.lock().await;
+    eng.ensure(&bin, &m, ctx, &hw, &state.local).await.map(|_| ())
+}
 
 #[tauri::command]
 async fn send_message(
@@ -303,6 +337,8 @@ pub fn run() {
                 jobs: Mutex::new(HashMap::new()),
                 engine: tokio::sync::Mutex::new(engine::Engine::default()),
                 stop: AtomicBool::new(false),
+                install_lock: tokio::sync::Mutex::new(()),
+                engine_pct: std::sync::atomic::AtomicU32::new(0),
             });
 
             // Free memory when the AI sits idle for 10 minutes.
@@ -335,6 +371,7 @@ pub fn run() {
             resume_download,
             remove_model,
             send_message,
+            warm_up,
             stop_reply,
             list_conversations,
             get_messages,

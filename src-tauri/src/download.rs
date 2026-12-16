@@ -148,7 +148,8 @@ pub async fn start(app: AppHandle, req: Request) -> Result<LocalModel, String> {
         .map(|m| m.len())
         .unwrap_or(0);
     let free = hardware::free_space(&dir);
-    if free < size.saturating_sub(have) + 500_000_000 {
+    // 0 means we couldn't tell: let the download try rather than block it.
+    if free > 0 && free < size.saturating_sub(have) + 500_000_000 {
         return Err(format!(
             "Not enough free space. This needs {:.1} GB.",
             size as f64 / 1e9
@@ -178,6 +179,12 @@ pub async fn start(app: AppHandle, req: Request) -> Result<LocalModel, String> {
     };
     db::insert_model(&state.db(), &m).map_err(|e| e.to_string())?;
     spawn(app.clone(), m.clone());
+    // Fetch the small AI engine at the same time, so the first chat starts sooner.
+    let app2 = app.clone();
+    tauri::async_runtime::spawn(async move {
+        let state = app2.state::<AppState>();
+        let _ = crate::get_engine(&state, |_| {}).await;
+    });
     Ok(m)
 }
 
@@ -349,10 +356,20 @@ async fn fetch(
     }
     .map_err(|e| e.to_string())?;
 
+    let _ = app.emit(
+        "download",
+        Progress { id: m.id.clone(), status: "downloading".into(), done, total: m.size, speed: 0, message: None },
+    );
     let mut stream = resp.bytes_stream();
     let (mut last, mut last_done) = (Instant::now(), done);
     let mut speed = 0u64;
-    while let Some(chunk) = stream.next().await {
+    loop {
+        // A connection that goes quiet for a minute is treated as lost, so it resumes instead of hanging.
+        let chunk = match tokio::time::timeout(Duration::from_secs(60), stream.next()).await {
+            Ok(Some(c)) => c,
+            Ok(None) => break,
+            Err(_) => return Err("Lost the connection.".into()),
+        };
         if stop.load(Ordering::Relaxed) {
             file.flush().await.ok();
             return Ok(false);
@@ -361,7 +378,7 @@ async fn fetch(
         file.write_all(&chunk).await.map_err(|e| e.to_string())?;
         done += chunk.len() as u64;
         let dt = last.elapsed();
-        if dt >= Duration::from_millis(400) {
+        if dt >= Duration::from_millis(250) {
             let now_speed = ((done - last_done) as f64 / dt.as_secs_f64()) as u64;
             speed = if speed == 0 {
                 now_speed

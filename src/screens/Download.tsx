@@ -1,6 +1,7 @@
 import { api, errorText, gb } from '../api';
 import { Heart } from '../components/Heart';
 import { useApp } from '../store';
+import { FunFact } from '../components/FunFact';
 
 const C = 2 * Math.PI * 140;
 
@@ -22,13 +23,15 @@ export function Download() {
   const done = p?.done ?? m.done;
   const total = p?.total || m.size || 1;
   const frac = status === 'ready' ? 1 : Math.min(1, done / total);
-  const pct = Math.floor(frac * 100);
+  const pct = frac < 0.1 && frac > 0 ? (Math.floor(frac * 1000) / 10).toFixed(1) : String(Math.floor(frac * 100));
+  const connecting = status === 'downloading' && done === 0;
   const busy = status === 'downloading' || status === 'verifying';
 
   const line =
     status === 'ready' ? `${m.name} is ready.` :
     status === 'verifying' ? 'Checking it arrived safely…' :
     status === 'paused' || status === 'failed' ? 'Paused.' :
+    connecting ? 'Connecting…' :
     `${m.name} is moving in…`;
 
   return (
@@ -52,6 +55,8 @@ export function Download() {
           {status === 'downloading' && p?.speed ? ` · ${(p.speed / 1e6).toFixed(1)} MB/s · ${timeLeft(total - done, p.speed)}` : ''}
         </span>
       </div>
+
+      {busy && <FunFact />}
 
       <div style={{ display: 'flex', gap: 10 }}>
         {status === 'ready' ? (

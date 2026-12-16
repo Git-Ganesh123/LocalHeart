@@ -1,13 +1,13 @@
 //! Looks at the computer once and turns it into a simple budget.
 
 use serde::Serialize;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::Command;
 use sysinfo::{Disks, System};
 
 const GB: f64 = 1_000_000_000.0;
 
-#[derive(Serialize, Clone, Debug)]
+#[derive(Serialize, Clone, Debug, Default)]
 #[serde(rename_all = "camelCase")]
 pub struct Hardware {
     pub ram_gb: f64,
@@ -98,6 +98,11 @@ pub fn probe(data_dir: &Path) -> Hardware {
 pub fn free_space(path: &Path) -> u64 {
     let disks = Disks::new_with_refreshed_list();
     let target = path.canonicalize().unwrap_or_else(|_| path.to_path_buf());
+    // Windows writes canonical paths as \\?\C:\..., which never matches "C:\".
+    let target = match target.to_str().and_then(|s| s.strip_prefix(r"\\?\")) {
+        Some(s) => PathBuf::from(s),
+        None => target,
+    };
     disks
         .list()
         .iter()
