@@ -580,6 +580,21 @@ mod tests {
         }
     }
 
+    /// Safe mode on an 8 GB Mac (the default there): processor only, still a
+    /// quick pick, and nothing that needs the graphics chip.
+    #[test]
+    fn eight_gb_mac_safe_mode() {
+        let h = mac(8.6, "Apple M2");
+        assert!(crate::hardware::safe_by_default(&h));
+        let h = crate::hardware::into_safe(h);
+        assert_eq!(h.backend, "cpu");
+        let offers = offers(bundled(), &h, 4096);
+        let rec = offers.iter().find(|o| o.recommended).expect("a pick");
+        assert!(rec.words_per_sec >= 8.0, "{} {}", rec.model.name, rec.words_per_sec);
+        assert!(rec.pick.size < 2_600_000_000, "{}", rec.model.name);
+        assert!(!crate::hardware::safe_by_default(&mac(16.0, "Apple M2")));
+    }
+
     #[test]
     fn friendly_names() {
         assert_eq!(friendly("bartowski/Qwen_Qwen3-8B-GGUF"), "Qwen3 8B");

@@ -21,7 +21,7 @@ export function HeartHealth({ color, busy }: { color: string; busy: boolean }) {
 
   useEffect(() => {
     let live = true;
-    const tick = () => api.vitals().then((x) => live && setV(x)).catch(() => {});
+    const tick = () => document.documentElement.classList.contains('paused') ? undefined : api.vitals().then((x) => live && setV(x)).catch(() => {});
     tick();
     const t = setInterval(tick, 1500);
     return () => { live = false; clearInterval(t); };

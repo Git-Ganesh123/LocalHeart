@@ -57,6 +57,7 @@ export interface Hardware {
   diskFreeGb: number;
   os: string;
   arch: string;
+  safe: boolean;
 }
 
 export interface LocalModel {
@@ -90,6 +91,8 @@ export interface Settings {
   engineReady: boolean;
   version: string;
   eco: 'auto' | 'on' | 'off';
+  safe: 'auto' | 'on' | 'off';
+  crashed: boolean;
 }
 
 export interface Vitals {
@@ -134,6 +137,7 @@ export const api = {
   warmUp: (id: string) => invoke<void>('warm_up', { id }),
   stop: () => invoke<void>('stop_reply'),
   vitals: () => invoke<Vitals>('get_vitals'),
+  setSafe: (mode: 'auto' | 'on' | 'off') => invoke<void>('set_safe', { mode }),
   setEco: (mode: 'auto' | 'on' | 'off') => invoke<void>('set_eco', { mode }),
   shareBrain: (model: Offer, pick: FileOpt, withTune: boolean) => invoke<{ code: string; link: string }>('share_brain', { model, pick, withTune }),
   saveShare: (path: string, code: string) => invoke<void>('save_share', { path, code }),

@@ -62,7 +62,7 @@ function Real({ rows, params }: { rows: [P, string, string][]; params: Record<P,
 const AGES = [['under10', 'Under 10'], ['10to12', '10 to 12'], ['13to15', '13 to 15']];
 
 export function Tune() {
-  const { settings, models, activeId, saveTune, refresh, say } = useApp();
+  const { settings, models, activeId, saveTune, refresh, say, hardware } = useApp();
   const [adv, setAdv] = useState(false);
   const [upd, setUpd] = useState('');
   const [real, setReal] = useState(() => localStorage.getItem('showReal') === '1');
@@ -135,6 +135,21 @@ export function Tune() {
           ))}
         </div>
         <p className="hint" style={{ color: 'var(--soft)' }}>Half the processor and shorter answers. Cooler, quieter, longer battery.</p>
+      </div>
+
+      <div className="field">
+        <div className="row"><span style={{ fontWeight: 600 }}>Safe mode</span><span className="val">{hardware?.safe ? 'On' : 'Off'}{settings.safe === 'auto' ? ' · auto' : ''}</span></div>
+        <div className="chips" role="group" aria-label="Safe mode">
+          {ECO.map(([id, label]) => (
+            <button key={id} className={`chip ${settings.safe === id ? 'on' : ''}`} aria-pressed={settings.safe === id}
+              onClick={async () => {
+                await api.setSafe(id);
+                useApp.setState({ hardware: await api.hardware() });
+                await refresh();
+              }}>{label === 'Always' ? 'On' : label}</button>
+          ))}
+        </div>
+        <p className="hint" style={{ color: 'var(--soft)' }}>Keeps the AI off the graphics chip. A little slower, much steadier. Auto turns it on for 8 GB Macs.</p>
       </div>
 
       <button className={`switch-row ${fam ? 'on' : ''}`} role="switch" aria-checked={fam}

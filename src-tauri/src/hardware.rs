@@ -26,6 +26,33 @@ pub struct Hardware {
     pub disk_free_gb: f64,
     pub os: String,
     pub arch: String,
+    /// Safe mode: the AI runs on the processor only, never the graphics chip.
+    #[serde(default)]
+    pub safe: bool,
+}
+
+/// Safe mode is on by default for 8 GB Macs: there the graphics chip shares
+/// the little memory there is, and overloading it can hang the whole screen.
+pub fn safe_by_default(hw: &Hardware) -> bool {
+    hw.backend == "metal" && hw.ram_gb <= 8.7
+}
+
+/// The same computer with the AI kept off the graphics chip.
+pub fn into_safe(mut hw: Hardware) -> Hardware {
+    if hw.backend == "cpu" {
+        hw.safe = true;
+        return hw;
+    }
+    if hw.backend == "metal" {
+        // The processor alone reads memory more slowly than the graphics chip.
+        hw.speed_gbs = hw.speed_gbs.min(40.0);
+    } else {
+        hw.budget_gb = round1(budget(hw.ram_gb, hw.free_ram_gb, false, None));
+        hw.speed_gbs = 25.0;
+    }
+    hw.backend = "cpu".into();
+    hw.safe = true;
+    hw
 }
 
 pub fn probe(data_dir: &Path) -> Hardware {
@@ -99,6 +126,7 @@ pub fn probe(data_dir: &Path) -> Hardware {
         disk_free_gb: round1(free_space(data_dir) as f64 / GB),
         os: std::env::consts::OS.into(),
         arch: std::env::consts::ARCH.into(),
+        safe: false,
     }
 }
 

@@ -103,6 +103,12 @@ impl Engine {
         if tries[0] != "0" {
             tries.push("0".to_string());
         }
+        // "none": keep the graphics chip out of it entirely (not even for
+        // reading the question). If this engine is too old for that, plain 0.
+        if hw.backend == "cpu" || tries.len() > 1 {
+            let at = tries.iter().position(|t| t == "0").unwrap_or(tries.len());
+            tries.insert(at, "none".to_string());
+        }
         let mut last = String::new();
         for layers in tries {
             match self.launch(bin, m, ctx, &layers, port, hw, local).await {
@@ -137,12 +143,13 @@ impl Engine {
             "-c",
             &ctx.to_string(),
             "-ngl",
-            gpu_layers,
+            if gpu_layers == "none" { "0" } else { gpu_layers },
             "-t",
             &hw.threads.to_string(),
             "-tb",
             &hw.threads.to_string(),
         ])
+        .args(if gpu_layers == "none" { &["-dev", "none"][..] } else { &[][..] })
         .arg("--jinja")
         // The server's defaults are built for big machines. Each of these can
         // quietly take gigabytes, so keep them small. Set through the
@@ -646,13 +653,14 @@ mod tests {
 
 /// Stops an engine an earlier run left behind (after a crash or force-quit),
 /// but only if that process really is our engine.
-pub fn kill_leftover(pid_file: &Path) {
+/// Returns true if the last run ended while the engine was loaded.
+pub fn kill_leftover(pid_file: &Path) -> bool {
     let Some(pid) = std::fs::read_to_string(pid_file)
         .ok()
         .and_then(|s| s.trim().parse::<u32>().ok())
         .filter(|p| *p != 0)
     else {
-        return;
+        return false;
     };
     let mut sys = sysinfo::System::new();
     let p = sysinfo::Pid::from_u32(pid);
@@ -665,6 +673,7 @@ pub fn kill_leftover(pid_file: &Path) {
         kill_pid(pid);
     }
     let _ = std::fs::remove_file(pid_file);
+    true
 }
 
 /// Ends the engine at once, from outside its lock (used by the memory guard).

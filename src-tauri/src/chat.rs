@@ -331,6 +331,7 @@ pub async fn send(
         }
         return Err(guard_or(&state, &model.name));
     }
+    eng.last_used = Some(Instant::now());
     drop(eng);
 
     if family.enabled && (swapped || settings::blocked(&full)) {

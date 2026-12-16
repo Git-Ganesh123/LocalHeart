@@ -67,7 +67,7 @@ export const useApp = create<State>((set, get) => ({
 
   say: (toast) => {
     set({ toast });
-    setTimeout(() => get().toast === toast && set({ toast: null }), 3200);
+    setTimeout(() => get().toast === toast && set({ toast: null }), Math.max(3200, toast.length * 70));
   },
 
   boot: async () => {
@@ -82,6 +82,7 @@ export const useApp = create<State>((set, get) => ({
     api.onGuard((msg) => get().say(msg));
     if (!get().hardware) api.hardware().then((hardware) => set({ hardware })).catch(() => {});
     const { settings, models } = get();
+    if (settings?.crashed) get().say('Your computer stopped suddenly last time. Safe mode is now on, so the AI uses the processor only. You can change it in Tune.');
     const ready = models.find((m) => m.status === 'ready');
     if (settings?.onboarded) set(ready ? { screen: 'chat', activeId: ready.id } : { screen: 'pick' });
   },

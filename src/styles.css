@@ -487,3 +487,6 @@ input[type='range'] { width: 100%; accent-color: var(--ember); height: 24px; mar
 .real-toggle.on { color: var(--text); }
 .real-toggle.on .track { background: #3fb97a; }
 .real-toggle.on .track i { transform: translateX(20px); }
+
+/* App in the background: freeze all motion (no GPU work while you use other apps). */
+html.paused *, html.paused *::before, html.paused *::after { animation-play-state: paused !important; }

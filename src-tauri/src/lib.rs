@@ -44,6 +44,8 @@ pub struct AppState {
     pub guard_tripped: AtomicBool,
     /// Last power reading (on battery, battery %, hot) and when it was taken.
     power: Mutex<Option<((bool, Option<u8>, bool), std::time::Instant)>>,
+    /// Set at start when the last run ended suddenly while the AI was loaded.
+    crashed: AtomicBool,
 }
 
 impl AppState {
@@ -51,9 +53,27 @@ impl AppState {
         self.db.lock().unwrap_or_else(|e| e.into_inner())
     }
     pub fn hardware(&self) -> Hardware {
-        let mut hw = self.hw.lock().unwrap();
-        hw.get_or_insert_with(|| hardware::probe(&self.data))
-            .clone()
+        let setting: Option<bool> = db::get(&self.db(), "safe");
+        let hw = {
+            let mut hw = self.hw.lock().unwrap();
+            hw.get_or_insert_with(|| hardware::probe(&self.data)).clone()
+        };
+        self.with_safe(hw, setting)
+    }
+    fn with_safe(&self, hw: Hardware, setting: Option<bool>) -> Hardware {
+        if setting.unwrap_or_else(|| hardware::safe_by_default(&hw)) {
+            hardware::into_safe(hw)
+        } else {
+            hw
+        }
+    }
+    /// "auto", "on" or "off" for the Tune switch.
+    pub fn safe_setting(&self) -> String {
+        match db::get::<bool>(&self.db(), "safe") {
+            Some(true) => "on".into(),
+            Some(false) => "off".into(),
+            None => "auto".into(),
+        }
     }
     /// Battery and heat, re-read at most every 20 seconds.
     pub fn power(&self) -> (bool, Option<u8>, bool) {
@@ -139,7 +159,8 @@ async fn get_hardware(state: State<'_, AppState>) -> Res<Hardware> {
         .await
         .map_err(err)?;
     *state.hw.lock().unwrap() = Some(hw.clone());
-    Ok(hw)
+    let setting: Option<bool> = db::get(&state.db(), "safe");
+    Ok(state.with_safe(hw, setting))
 }
 
 #[tauri::command]
@@ -322,6 +343,9 @@ struct Settings {
     engine_ready: bool,
     version: String,
     eco: String,
+    safe: String,
+    /// The last run ended suddenly with the AI running; safe mode was turned on.
+    crashed: bool,
 }
 
 #[tauri::command]
@@ -329,6 +353,8 @@ fn get_settings(state: State<'_, AppState>) -> Settings {
     let tune = state.tune();
     let fam = state.family();
     let eco = state.eco_setting();
+    let safe = state.safe_setting();
+    let crashed = state.crashed.swap(false, Ordering::Relaxed);
     let db = state.db();
     Settings {
         params: tune.params(),
@@ -345,7 +371,23 @@ fn get_settings(state: State<'_, AppState>) -> Settings {
         engine_ready: engine::installed(&state.data).is_some(),
         version: env!("CARGO_PKG_VERSION").into(),
         eco,
+        safe,
+        crashed,
     }
+}
+
+#[tauri::command]
+async fn set_safe(state: State<'_, AppState>, mode: String) -> Res<()> {
+    match mode.as_str() {
+        "auto" => db::del(&state.db(), "safe").map_err(err)?,
+        "on" => db::set(&state.db(), "safe", &true).map_err(err)?,
+        "off" => db::set(&state.db(), "safe", &false).map_err(err)?,
+        _ => return Err("Unknown mode.".into()),
+    }
+    // Reload the AI the new way next time it's needed.
+    state.engine.lock().await.stop().await;
+    state.set_engine_pid(0);
+    Ok(())
 }
 
 #[tauri::command]
@@ -559,8 +601,14 @@ pub fn run() {
         .setup(|app| {
             let data = app.path().app_data_dir()?;
             std::fs::create_dir_all(&data)?;
-            engine::kill_leftover(&data.join("engine.pid"));
+            // An engine id left on disk means the last run ended suddenly (a crash,
+            // a forced power-off) while the AI was loaded. Play it safe from now on.
+            let crashed = engine::kill_leftover(&data.join("engine.pid"));
             let conn = db::open(&data.join("localheart.db"))?;
+            let crashed = crashed && db::get::<bool>(&conn, "safe") != Some(true);
+            if crashed {
+                let _ = db::set(&conn, "safe", &true);
+            }
             teach::init(&conn)?;
             if db::get::<bool>(&conn, "offline").unwrap_or(false) {
                 net::OFFLINE.store(true, Ordering::Relaxed);
@@ -579,6 +627,7 @@ pub fn run() {
                 engine_pid: std::sync::atomic::AtomicU32::new(0),
                 guard_tripped: AtomicBool::new(false),
                 power: Mutex::new(None),
+                crashed: AtomicBool::new(crashed),
             });
 
             // Memory guard: if the computer runs short of memory while the AI is
@@ -622,21 +671,34 @@ pub fn run() {
                 }
             });
 
-            // Free memory when the AI sits idle for 10 minutes.
+            // Free memory when the AI sits idle: after 10 minutes, after 3 on
+            // small computers, and after 1 when memory is already tight.
             let handle = app.handle().clone();
             tauri::async_runtime::spawn(async move {
                 loop {
-                    tokio::time::sleep(Duration::from_secs(60)).await;
+                    tokio::time::sleep(Duration::from_secs(20)).await;
                     let state = handle.state::<AppState>();
+                    let small = state.hardware().ram_gb <= 8.7;
+                    let tight = tokio::task::spawn_blocking(hardware::pressure)
+                        .await
+                        .unwrap_or(0)
+                        >= 1;
+                    let limit = if tight {
+                        60
+                    } else if small {
+                        180
+                    } else {
+                        600
+                    };
                     if let Ok(mut eng) = state.engine.try_lock() {
                         if eng
                             .last_used
-                            .map(|t| t.elapsed() > Duration::from_secs(600))
+                            .map(|t| t.elapsed() > Duration::from_secs(limit))
                             .unwrap_or(false)
                         {
                             eng.stop().await;
                             eng.last_used = None;
-                            state.engine_pid.store(0, Ordering::Relaxed);
+                            state.set_engine_pid(0);
                         }
                     };
                 }
@@ -673,6 +735,7 @@ pub fn run() {
             add_docs,
             remove_doc,
             set_eco,
+            set_safe,
             get_vitals,
             share_brain,
             save_share,

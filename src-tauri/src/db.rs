@@ -51,6 +51,11 @@ pub fn get<T: for<'a> Deserialize<'a>>(c: &Connection, key: &str) -> Option<T> {
     v.and_then(|s| serde_json::from_str(&s).ok())
 }
 
+pub fn del(c: &Connection, key: &str) -> rusqlite::Result<()> {
+    c.execute("DELETE FROM settings WHERE key=?1", [key])?;
+    Ok(())
+}
+
 pub fn set<T: Serialize>(c: &Connection, key: &str, value: &T) -> rusqlite::Result<()> {
     let s = serde_json::to_string(value).unwrap_or_else(|_| "null".into());
     c.execute(
