@@ -604,6 +604,8 @@ pub fn run() {
             // An engine id left on disk means the last run ended suddenly (a crash,
             // a forced power-off) while the AI was loaded. Play it safe from now on.
             let crashed = engine::kill_leftover(&data.join("engine.pid"));
+            // Older versions didn't track the engine: stop any of ours still running.
+            engine::kill_strays(&data.join("engine"));
             let conn = db::open(&data.join("localheart.db"))?;
             let crashed = crashed && db::get::<bool>(&conn, "safe") != Some(true);
             if crashed {

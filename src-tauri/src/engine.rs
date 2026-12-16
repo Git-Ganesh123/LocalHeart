@@ -676,6 +676,21 @@ pub fn kill_leftover(pid_file: &Path) -> bool {
     true
 }
 
+/// Stops every engine started from our own engine folder. At start-up none of
+/// them can be in use, so any that run were left behind.
+pub fn kill_strays(engine_dir: &Path) {
+    let dir = engine_dir.canonicalize().unwrap_or_else(|_| engine_dir.to_path_buf());
+    let mut sys = sysinfo::System::new();
+    sys.refresh_processes(sysinfo::ProcessesToUpdate::All, true);
+    for (pid, p) in sys.processes() {
+        let ours = p.name().to_string_lossy().contains("llama-server")
+            && p.exe().map(|e| e.starts_with(&dir) || e.starts_with(engine_dir)).unwrap_or(false);
+        if ours {
+            kill_pid(pid.as_u32());
+        }
+    }
+}
+
 /// Ends the engine at once, from outside its lock (used by the memory guard).
 pub fn kill_pid(pid: u32) {
     if pid == 0 {
