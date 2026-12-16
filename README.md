@@ -35,6 +35,16 @@ LocalHeart lets anyone pick an AI, download it in one click and chat with it on 
 2. Open it. Nothing else to install.
 3. First time only, your computer asks before opening a free app. [Here's what to click](https://git-ganesh123.github.io/LocalHeart/#first-open).
 
+### Mac: one-time "Open Anyway" step
+
+LocalHeart isn't Apple-notarized yet (that needs a paid Apple developer account), so macOS asks once. This is expected, not a broken download.
+
+1. Drag LocalHeart into Applications and open it.
+2. When macOS says it can't check the app, click **Done**.
+3. Open **System Settings → Privacy & Security**, scroll down, click **Open Anyway**, and confirm.
+
+That's it. After that it opens normally, and in-app updates don't ask again. Building from source (see below) never shows this step.
+
 ## For developers
 
 ```sh
