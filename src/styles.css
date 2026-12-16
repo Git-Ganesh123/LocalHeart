@@ -306,3 +306,18 @@ input[type='range'] { width: 100%; accent-color: var(--ember); height: 24px; mar
 .update-pill button.x { background: none; color: var(--muted); font-weight: 400; padding: 0 10px; }
 .update-pill button.x:hover { color: var(--text); }
 .update-pill span { padding-right: 6px; }
+.model-info { flex-basis: 100%; display: flex; flex-direction: column; gap: 18px; padding: 14px 8px 18px 0; border-bottom: 1px solid var(--line); animation: fade 0.3s ease both; }
+.model-info .lead { font-size: 15px; color: var(--text); line-height: 1.5; }
+.model-info dl { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; }
+.model-info dt { font-family: var(--mono); font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--faint); margin-bottom: 6px; }
+.model-info dd { margin: 0; font-size: 14px; color: var(--text); line-height: 1.5; }
+.model-info dd span { color: var(--muted); }
+.model-info .verdict { display: flex; gap: 10px; align-items: baseline; font-size: 14px; }
+.model-info .verdict i { width: 7px; height: 7px; border-radius: 50%; background: currentColor; flex: none; transform: translateY(-1px); }
+.model-info .verdict.great { color: var(--safe); }
+.model-info .verdict.ok { color: var(--warn); }
+.model-info .verdict.big { color: #ff9b85; }
+.model-info .fine { font-size: 12px; color: var(--faint); }
+.ghost.on { background: var(--raised); color: var(--text); }
+@media (max-width: 900px) { .model-info dl { grid-template-columns: 1fr; gap: 12px; } }
+.dock:has(.model-info) { background: var(--surface); backdrop-filter: none; box-shadow: 0 -20px 60px rgba(0, 0, 0, 0.55); }

@@ -26,6 +26,8 @@ export interface Offer {
   pick: FileOpt;
   fit: Fit;
   recommended: boolean;
+  needGb: number;
+  wordsPerSec: number;
 }
 
 export interface Hardware {
@@ -37,6 +39,7 @@ export interface Hardware {
   vramGb: number | null;
   backend: 'metal' | 'cuda' | 'vulkan' | 'cpu';
   budgetGb: number;
+  speedGbs: number;
   tier: 'starter' | 'everyday' | 'power' | 'workstation';
   diskFreeGb: number;
   os: string;
@@ -118,6 +121,7 @@ export const api = {
   clearAll: (pin?: string) => invoke<void>('clear_all_data', { pin }),
   diagnostics: () => invoke<string>('diagnostics'),
   onProgress: (fn: (p: Progress) => void) => listen<Progress>('download', (e) => fn(e.payload)),
+  onGuard: (fn: (msg: string) => void) => listen<string>('guard', (e) => fn(e.payload)),
 };
 
 export const gb = (bytes: number) => (bytes / 1e9).toFixed(bytes >= 1e10 ? 0 : 1);

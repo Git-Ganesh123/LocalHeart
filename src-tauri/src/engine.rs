@@ -17,7 +17,7 @@ pub struct Engine {
     child: Option<Child>,
     pub port: u16,
     pub model_id: String,
-    ctx: u32,
+    pub ctx: u32,
     pub last_used: Option<Instant>,
 }
 
@@ -35,6 +35,15 @@ impl Engine {
         }
     }
 
+    /// The engine's process id while it runs, for the memory guard.
+    pub fn pid(&mut self) -> u32 {
+        if self.alive() {
+            self.child.as_ref().and_then(|c| c.id()).unwrap_or(0)
+        } else {
+            0
+        }
+    }
+
     fn alive(&mut self) -> bool {
         matches!(self.child.as_mut().map(|c| c.try_wait()), Some(Ok(None)))
     }
@@ -49,10 +58,28 @@ impl Engine {
         local: &reqwest::Client,
     ) -> Result<u16, String> {
         self.last_used = Some(Instant::now());
+        // Never let the chat memory push the model past what this computer can spare.
+        let ctx = crate::catalog::safe_ctx(m.size, m.params, ctx, hw);
         if self.alive() && self.model_id == m.id && self.ctx == ctx {
             return Ok(self.port);
         }
         self.stop().await;
+
+        let smallest = crate::catalog::need_gb(m.size, m.params, 2048);
+        if smallest > hw.budget_gb + 0.05 {
+            return Err(format!(
+                "{} is too big for this computer and could freeze it. Pick a brain marked Runs great.",
+                m.name
+            ));
+        }
+        if crate::hardware::pressure() >= 2
+            || (!cfg!(target_os = "macos") && crate::hardware::available_gb() < smallest * 0.6)
+        {
+            return Err(
+                "This computer is short on memory right now. Close a few apps, then try again."
+                    .into(),
+            );
+        }
 
         let port = std::net::TcpListener::bind("127.0.0.1:0")
             .and_then(|l| l.local_addr())
@@ -61,7 +88,7 @@ impl Engine {
         let need = crate::catalog::need_gb(m.size, m.params, ctx);
         let gpu_layers = if hw.backend == "cpu" {
             "0".to_string()
-        } else if need <= hw.budget_gb {
+        } else if hw.backend == "metal" || need <= hw.budget_gb {
             "999".to_string()
         } else {
             // Part of it on the graphics chip, the rest on the processor.
@@ -111,17 +138,34 @@ impl Engine {
             gpu_layers,
             "-t",
             &hw.threads.to_string(),
+            "-tb",
+            &hw.threads.to_string(),
         ])
         .arg("--jinja")
+        // The server's defaults are built for big machines. Each of these can
+        // quietly take gigabytes, so keep them small. Set through the
+        // environment so older engine builds simply ignore them.
+        .env("LLAMA_ARG_N_PARALLEL", "1") // one chat at a time, not four
+        .env("LLAMA_ARG_CACHE_RAM", "0") // no extra prompt cache (default 8 GB)
+        .env("LLAMA_ARG_CTX_CHECKPOINTS", "2") // default 32, large for Gemma
         .current_dir(bin.parent().unwrap_or(Path::new(".")))
         .stdout(std::process::Stdio::null())
         .stderr(std::process::Stdio::null())
         .kill_on_drop(true);
+        // No console window, and a lower priority so the rest of the computer stays smooth.
         #[cfg(windows)]
-        cmd.creation_flags(0x0800_0000);
+        cmd.creation_flags(0x0800_0000 | 0x0000_4000);
         let child = cmd
             .spawn()
             .map_err(|_| "The AI engine couldn't start.".to_string())?;
+        #[cfg(unix)]
+        if let Some(pid) = child.id() {
+            let _ = std::process::Command::new("renice")
+                .args(["-n", "8", "-p", &pid.to_string()])
+                .stdout(std::process::Stdio::null())
+                .stderr(std::process::Stdio::null())
+                .status();
+        }
         self.child = Some(child);
         self.port = port;
         self.model_id = m.id.clone();
@@ -537,4 +581,85 @@ mod tests {
         assert!(bin.exists());
         assert_eq!(installed(&dir).unwrap(), bin);
     }
+
+    /// Loads a real small model with the safe settings and checks it answers.
+    /// Run with: LH_BIN=... LH_GGUF=... cargo test real_ensure -- --ignored
+    #[tokio::test]
+    #[ignore]
+    async fn real_ensure() {
+        let bin = PathBuf::from(std::env::var("LH_BIN").unwrap());
+        let gguf = std::env::var("LH_GGUF").unwrap();
+        let size = std::fs::metadata(&gguf).unwrap().len();
+        let m = LocalModel {
+            id: "t".into(),
+            catalog_id: None,
+            name: "Test".into(),
+            real: String::new(),
+            source: "hf".into(),
+            repo: String::new(),
+            file: String::new(),
+            quant: String::new(),
+            size,
+            sha256: None,
+            url: String::new(),
+            path: gguf,
+            license: String::new(),
+            color: String::new(),
+            family: false,
+            params: 1.0,
+            status: "ready".into(),
+            done: size,
+            last_used_at: None,
+        };
+        let mut hw = Hardware::default();
+        hw.backend = "cpu".into();
+        hw.threads = 3;
+        hw.budget_gb = 2.0;
+        let local = reqwest::Client::builder().no_proxy().build().unwrap();
+        let mut e = Engine::default();
+        let port = e.ensure(&bin, &m, 32768, &hw, &local).await.unwrap();
+        // 32k asked, but only what fits in 2 GB is used.
+        assert!(e.ctx < 32768, "ctx {}", e.ctx);
+        let pid = e.pid();
+        let nice = std::fs::read_to_string(format!("/proc/{pid}/stat")).unwrap();
+        let nice: i32 = nice.split_whitespace().nth(18).unwrap().parse().unwrap();
+        assert!(nice > 0, "nice {nice}");
+        let r: serde_json::Value = local
+            .post(format!("http://127.0.0.1:{port}/v1/chat/completions"))
+            .json(&serde_json::json!({"messages":[{"role":"user","content":"Say hi"}],"max_tokens":8}))
+            .send().await.unwrap().json().await.unwrap();
+        assert!(r.pointer("/choices/0/message/content").is_some());
+        // Too big for the budget: refused before loading.
+        hw.budget_gb = 0.5;
+        e.stop().await;
+        assert!(e
+            .ensure(&bin, &m, 4096, &hw, &local)
+            .await
+            .unwrap_err()
+            .contains("too big"));
+        e.stop().await;
+    }
+}
+
+/// Ends the engine at once, from outside its lock (used by the memory guard).
+pub fn kill_pid(pid: u32) {
+    if pid == 0 {
+        return;
+    }
+    #[cfg(unix)]
+    let mut c = std::process::Command::new("kill");
+    #[cfg(unix)]
+    c.args(["-9", &pid.to_string()]);
+    #[cfg(windows)]
+    let mut c = {
+        use std::os::windows::process::CommandExt;
+        let mut c = std::process::Command::new("taskkill");
+        c.args(["/F", "/PID", &pid.to_string()])
+            .creation_flags(0x0800_0000);
+        c
+    };
+    let _ = c
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .status();
 }

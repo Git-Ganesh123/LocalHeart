@@ -2,6 +2,7 @@ import { openUrl } from '@tauri-apps/plugin-opener';
 import { useMemo, useState } from 'react';
 import { api, errorText, gb, type LocalModel, type Offer } from '../api';
 import { Heart } from '../components/Heart';
+import { ModelInfo } from '../components/ModelInfo';
 import { IconDown, IconSearch } from '../components/Icons';
 import { useApp } from '../store';
 
@@ -17,7 +18,8 @@ const FILTERS = [
 const FIT = { great: 'Runs great', ok: 'Runs okay', big: 'Too big for this computer' };
 
 export function Pick() {
-  const { offers, models, settings, getModel, useModel, go } = useApp();
+  const { offers, models, settings, hardware, getModel, useModel, go } = useApp();
+  const [info, setInfo] = useState(false);
   const [filter, setFilter] = useState<(typeof FILTERS)[number][0]>('foryou');
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<Offer[] | null>(null);
@@ -148,6 +150,7 @@ export function Pick() {
 
       {sel && (
         <div className="dock">
+          {info && <ModelInfo o={sel} mine={mine} hw={hardware} />}
           <div className="what">
             <span><b>{sel.name}</b> · {sel.real} · from {sel.source === 'ollama' ? 'Ollama' : 'Hugging Face'}</span>
             {sel.gated ? (
@@ -159,6 +162,7 @@ export function Pick() {
             )}
           </div>
           <div className="acts">
+            <button className={`ghost ${info ? 'on' : ''}`} aria-expanded={info} onClick={() => setInfo(!info)}>{info ? 'Hide details' : 'Details'}</button>
             {mine && (
               <button className="ghost" onClick={async () => { await api.remove(mine.id); useApp.getState().refresh(); }}>Remove</button>
             )}

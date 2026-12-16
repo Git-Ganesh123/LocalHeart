@@ -79,6 +79,8 @@ export const useApp = create<State>((set, get) => ({
         if (p.message) get().say(p.message);
       }
     });
+    api.onGuard((msg) => get().say(msg));
+    if (!get().hardware) api.hardware().then((hardware) => set({ hardware })).catch(() => {});
     const { settings, models } = get();
     const ready = models.find((m) => m.status === 'ready');
     if (settings?.onboarded) set(ready ? { screen: 'chat', activeId: ready.id } : { screen: 'pick' });

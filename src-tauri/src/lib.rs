@@ -21,7 +21,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::Duration;
 use tauri::ipc::Channel;
-use tauri::{AppHandle, Manager, State};
+use tauri::{AppHandle, Emitter, Manager, State};
 
 pub struct AppState {
     pub data: PathBuf,
@@ -35,6 +35,10 @@ pub struct AppState {
     install_lock: tokio::sync::Mutex<()>,
     /// Engine download progress in thousandths, shared by everyone waiting.
     pub engine_pct: std::sync::atomic::AtomicU32,
+    /// The running engine's process id (0 when none), watched by the memory guard.
+    pub engine_pid: std::sync::atomic::AtomicU32,
+    /// Set when the memory guard had to stop the engine.
+    pub guard_tripped: AtomicBool,
 }
 
 impl AppState {
@@ -154,9 +158,9 @@ async fn warm_up(state: State<'_, AppState>, id: String) -> Res<()> {
     let ctx = state.tune().params().ctx;
     let hw = state.hardware();
     let mut eng = state.engine.lock().await;
-    eng.ensure(&bin, &m, ctx, &hw, &state.local)
-        .await
-        .map(|_| ())
+    eng.ensure(&bin, &m, ctx, &hw, &state.local).await?;
+    state.engine_pid.store(eng.pid(), Ordering::Relaxed);
+    Ok(())
 }
 
 #[tauri::command]
@@ -372,6 +376,49 @@ pub fn run() {
                 stop: AtomicBool::new(false),
                 install_lock: tokio::sync::Mutex::new(()),
                 engine_pct: std::sync::atomic::AtomicU32::new(0),
+                engine_pid: std::sync::atomic::AtomicU32::new(0),
+                guard_tripped: AtomicBool::new(false),
+            });
+
+            // Memory guard: if the computer runs short of memory while the AI is
+            // loaded, stop the AI at once rather than let everything freeze.
+            let handle = app.handle().clone();
+            tauri::async_runtime::spawn(async move {
+                // Swap readings from the last ~6 seconds. Many 8 GB Macs sit at
+                // "warning" all day, so warning alone isn't enough: what freezes a
+                // computer is swapping fast, so watch for that.
+                let mut swaps: std::collections::VecDeque<u64> = Default::default();
+                loop {
+                    tokio::time::sleep(Duration::from_millis(1500)).await;
+                    let state = handle.state::<AppState>();
+                    let pid = state.engine_pid.load(Ordering::Relaxed);
+                    if pid == 0 {
+                        swaps.clear();
+                        continue;
+                    }
+                    let (level, swap) = tokio::task::spawn_blocking(|| {
+                        (hardware::pressure(), hardware::swap_used_mb())
+                    })
+                    .await
+                    .unwrap_or((0, 0));
+                    swaps.push_back(swap);
+                    if swaps.len() > 4 {
+                        swaps.pop_front();
+                    }
+                    let swapping_fast = swaps.len() == 4
+                        && swap.saturating_sub(*swaps.front().unwrap()) > 500;
+                    if level >= 2 || (level >= 1 && swapping_fast) {
+                        state.engine_pid.store(0, Ordering::Relaxed);
+                        state.guard_tripped.store(true, Ordering::Relaxed);
+                        state.stop.store(true, Ordering::Relaxed);
+                        engine::kill_pid(pid);
+                        swaps.clear();
+                        let _ = handle.emit(
+                            "guard",
+                            "Paused the AI to keep your computer smooth. It was running low on memory.",
+                        );
+                    }
+                }
             });
 
             // Free memory when the AI sits idle for 10 minutes.
@@ -388,6 +435,7 @@ pub fn run() {
                         {
                             eng.stop().await;
                             eng.last_used = None;
+                            state.engine_pid.store(0, Ordering::Relaxed);
                         }
                     };
                 }

@@ -18,8 +18,10 @@ pub struct Hardware {
     pub vram_gb: Option<f64>,
     /// metal, cuda, vulkan or cpu
     pub backend: String,
-    /// Fast memory the model can use, in GB.
+    /// Memory the model may use, in GB, after leaving the system plenty of room.
     pub budget_gb: f64,
+    /// Rough memory speed the AI gets, in GB/s. Words per second is about this / model size.
+    pub speed_gbs: f64,
     pub tier: String,
     pub disk_free_gb: f64,
     pub os: String,
@@ -40,9 +42,19 @@ pub fn probe(data_dir: &Path) -> Hardware {
     let cores = sys
         .physical_core_count()
         .unwrap_or_else(|| sys.cpus().len().max(2));
-    let threads = cores.saturating_sub(1).max(1);
-
     let apple = cfg!(all(target_os = "macos", target_arch = "aarch64"));
+    // Leave cores free so the rest of the computer stays smooth.
+    // On Apple chips, only the performance cores are worth using.
+    let threads = if apple {
+        sysctl("hw.perflevel0.physicalcpu")
+            .and_then(|v| v.parse::<usize>().ok())
+            .map(|p| p.saturating_sub(1).max(1))
+            .unwrap_or(3)
+    } else if cores >= 6 {
+        cores - 2
+    } else {
+        cores.saturating_sub(1).max(1)
+    };
     let (mut gpu_name, mut vram_gb, mut backend) = (None, None, "cpu".to_string());
 
     if apple {
@@ -62,13 +74,8 @@ pub fn probe(data_dir: &Path) -> Hardware {
         backend = "vulkan".into();
     }
 
-    let budget_gb = if apple {
-        ram_gb * 0.70
-    } else if let Some(v) = vram_gb {
-        (v - 0.5).max(0.5)
-    } else {
-        (free_ram_gb - 2.0).max(1.0)
-    };
+    let budget_gb = budget(ram_gb, free_ram_gb, apple, vram_gb);
+    let speed_gbs = speed(&cpu_name, apple, vram_gb.is_some());
 
     let tier = match budget_gb {
         b if b < 6.0 => "starter",
@@ -87,11 +94,92 @@ pub fn probe(data_dir: &Path) -> Hardware {
         vram_gb: vram_gb.map(round1),
         backend,
         budget_gb: round1(budget_gb),
+        speed_gbs,
         tier,
         disk_free_gb: round1(free_space(data_dir) as f64 / GB),
         os: std::env::consts::OS.into(),
         arch: std::env::consts::ARCH.into(),
     }
+}
+
+/// Memory the model may use, in GB.
+pub fn budget(ram_gb: f64, free_ram_gb: f64, apple: bool, vram_gb: Option<f64>) -> f64 {
+    // Room kept for the system and everyday apps (browser, music, chat apps).
+    let reserve = (ram_gb * 0.35).max(4.5);
+    if apple {
+        // Unified memory: the model shares it with everything else.
+        (ram_gb - reserve).min(ram_gb * 0.6).max(1.0)
+    } else if let Some(v) = vram_gb {
+        // The screen needs some graphics memory too.
+        (v - 1.0).max(0.5)
+    } else {
+        (ram_gb - reserve).min(free_ram_gb - 1.5).max(1.0)
+    }
+}
+
+/// Rough memory speed the AI gets, in GB/s.
+pub fn speed(cpu_name: &str, apple: bool, gpu: bool) -> f64 {
+    if apple {
+        let n = cpu_name.to_lowercase();
+        // Real figures are higher (M2 ~100, Pro ~150-200); kept low to be safe.
+        if n.contains("ultra") {
+            600.0
+        } else if n.contains("max") {
+            300.0
+        } else if n.contains("pro") {
+            150.0
+        } else {
+            85.0
+        }
+    } else if gpu {
+        200.0
+    } else {
+        25.0
+    }
+}
+
+fn sysctl(key: &str) -> Option<String> {
+    let out = quiet("sysctl").args(["-n", key]).output().ok()?;
+    out.status
+        .success()
+        .then(|| String::from_utf8_lossy(&out.stdout).trim().to_string())
+}
+
+/// How squeezed memory is right now: 0 fine, 1 tight, 2 critical.
+pub fn pressure() -> u8 {
+    if cfg!(target_os = "macos") {
+        // 1 normal, 2 warning, 4 critical.
+        return match sysctl("kern.memorystatus_vm_pressure_level").as_deref() {
+            Some("4") => 2,
+            Some("2") => 1,
+            _ => 0,
+        };
+    }
+    let mut sys = System::new();
+    sys.refresh_memory();
+    let total = sys.total_memory().max(1) as f64;
+    let avail = sys.available_memory() as f64;
+    if avail < total * 0.04 || avail < 350e6 {
+        2
+    } else if avail < total * 0.10 {
+        1
+    } else {
+        0
+    }
+}
+
+/// Swap in use, in MB. Fast growth means the computer is starting to struggle.
+pub fn swap_used_mb() -> u64 {
+    let mut sys = System::new();
+    sys.refresh_memory();
+    sys.used_swap() / 1_000_000
+}
+
+/// Memory free right now in GB (on Macs this counts memory the system can hand back).
+pub fn available_gb() -> f64 {
+    let mut sys = System::new();
+    sys.refresh_memory();
+    sys.available_memory() as f64 / GB
 }
 
 /// Free bytes on the disk that holds `path`.

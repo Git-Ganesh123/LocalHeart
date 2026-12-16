@@ -62,6 +62,10 @@ pub struct Offer {
     /// great, ok or big
     pub fit: String,
     pub recommended: bool,
+    /// Memory it uses while chatting, in GB.
+    pub need_gb: f64,
+    /// Rough words per second on this computer.
+    pub words_per_sec: f64,
 }
 
 pub fn bundled() -> Vec<Model> {
@@ -73,36 +77,51 @@ pub fn bundled() -> Vec<Model> {
 }
 
 /// Estimated memory a model needs, in GB: file + chat memory + overhead.
+/// Memory a model needs while running, in GB: the file, its short-term
+/// memory for the chat (grows with `ctx`), and working space.
 pub fn need_gb(size: u64, params: f64, ctx: u32) -> f64 {
-    size as f64 / 1e9 + params * 0.016 * (ctx as f64 / 1024.0) + 0.8
+    let chat_memory = (0.05 + params * 0.025) * (ctx as f64 / 1024.0);
+    size as f64 / 1e9 + chat_memory + 0.7
 }
 
+/// The chat memory used to judge fit. The engine trims longer settings
+/// down on small computers, so this is what it will really run with.
+pub const FIT_CTX: u32 = 4096;
+
+/// Rough words per second: reading the whole model once per word.
+pub fn words_per_sec(size_gb: f64, hw: &Hardware) -> f64 {
+    let tokens = hw.speed_gbs * 0.75 / size_gb.max(0.1);
+    // About 3 tokens make 2 words.
+    (tokens * 0.66 * 10.0).round() / 10.0
+}
+
+/// great: plenty of room and quick replies. ok: works, but tight or slower.
+/// big: would squeeze the computer, so we don't offer it.
 pub fn fit(need: f64, size_gb: f64, hw: &Hardware) -> &'static str {
-    let by_memory = if need <= 0.85 * hw.budget_gb {
+    let wps = words_per_sec(size_gb, hw);
+    if need <= 0.8 * hw.budget_gb && wps >= 8.0 {
         "great"
-    } else if need <= hw.budget_gb || need <= hw.free_ram_gb.max(hw.ram_gb * 0.6) - 1.0 {
+    } else if need <= hw.budget_gb && wps >= 4.0 {
         "ok"
     } else {
         "big"
-    };
-    // Without a graphics chip, speed is limited by memory bandwidth
-    // (about 40 GB/s on a typical PC): words per second ~ 40 / file size.
-    if hw.backend == "cpu" && by_memory != "big" {
-        let speed = 40.0 / size_gb.max(0.1);
-        if speed < 3.0 {
-            return "big";
-        }
-        if speed < 10.0 {
-            return "ok";
-        }
     }
-    by_memory
+}
+
+/// The longest chat memory that keeps the model inside the budget.
+pub fn safe_ctx(size: u64, params: f64, wanted: u32, hw: &Hardware) -> u32 {
+    [32768u32, 16384, 8192, 4096, 2048]
+        .into_iter()
+        .filter(|c| *c <= wanted.max(2048))
+        .find(|c| need_gb(size, params, *c) <= hw.budget_gb)
+        .unwrap_or(2048)
 }
 
 const ORDER: &[&str] = &["Q6_K", "Q5_K_M", "Q4_K_M", "Q3_K_M"];
 
 /// Highest quality file that runs great; else the smallest that runs at all.
-pub fn pick(m: &Model, hw: &Hardware, ctx: u32) -> (FileOpt, &'static str) {
+pub fn pick(m: &Model, hw: &Hardware, _ctx: u32) -> (FileOpt, &'static str) {
+    let ctx = FIT_CTX;
     let mut opts: Vec<&FileOpt> = ORDER
         .iter()
         .filter_map(|q| m.files.iter().find(|f| f.quant == *q))
@@ -132,7 +151,10 @@ pub fn offers(models: Vec<Model>, hw: &Hardware, ctx: u32) -> Vec<Offer> {
         .filter(|m| !m.files.is_empty())
         .map(|m| {
             let (pick, fit) = pick(&m, hw, ctx);
+            let need = need_gb(pick.size, m.params, FIT_CTX);
             Offer {
+                words_per_sec: words_per_sec(pick.size as f64 / 1e9, hw),
+                need_gb: (need * 10.0).round() / 10.0,
                 model: m,
                 pick,
                 fit: fit.into(),
@@ -379,17 +401,34 @@ mod tests {
         Hardware {
             ram_gb: 16.0,
             free_ram_gb: 10.0,
-            cpu_name: String::new(),
             threads: 4,
-            gpu_name: None,
-            vram_gb: None,
-            backend: "gpu".into(),
+            backend: "cuda".into(),
             budget_gb: budget,
-            tier: "everyday".into(),
-            disk_free_gb: 100.0,
+            speed_gbs: 200.0,
             os: "linux".into(),
             arch: "x86_64".into(),
+            ..Default::default()
         }
+    }
+
+    /// An Apple chip Mac with `ram` GB, sized the way the app sizes it.
+    fn mac(ram: f64, chip: &str) -> Hardware {
+        Hardware {
+            ram_gb: ram,
+            free_ram_gb: ram * 0.3,
+            cpu_name: chip.into(),
+            threads: 3,
+            backend: "metal".into(),
+            budget_gb: crate::hardware::budget(ram, ram * 0.3, true, None),
+            speed_gbs: crate::hardware::speed(chip, true, false),
+            os: "macos".into(),
+            arch: "aarch64".into(),
+            ..Default::default()
+        }
+    }
+
+    fn by_id(id: &str) -> Model {
+        bundled().into_iter().find(|m| m.id == id).unwrap()
     }
 
     #[test]
@@ -401,23 +440,105 @@ mod tests {
 
     #[test]
     fn picks_best_file_that_fits() {
-        let sage = bundled().into_iter().find(|m| m.id == "sage").unwrap();
-        let (f, fit) = pick(&sage, &hw(20.0), 8192);
+        let (f, fit) = pick(&by_id("sage"), &hw(20.0), 8192);
         assert_eq!((f.quant.as_str(), fit), ("Q6_K", "great"));
-        let (f, _) = pick(&sage, &hw(8.5), 8192);
+        let (f, _) = pick(&by_id("sage"), &hw(8.0), 8192);
         assert_eq!(f.quant, "Q4_K_M");
-        let titan = bundled().into_iter().find(|m| m.id == "titan").unwrap();
-        assert_eq!(pick(&titan, &hw(8.0), 8192).1, "big");
+        assert_eq!(pick(&by_id("titan"), &hw(8.0), 8192).1, "big");
+    }
+
+    /// The bug that froze an 8 GB MacBook: never recommend anything that
+    /// leaves macOS short of memory.
+    #[test]
+    fn eight_gb_mac_stays_safe() {
+        let h = mac(8.6, "Apple M2");
+        assert!(h.budget_gb <= 4.2, "budget {}", h.budget_gb);
+        let offers = offers(bundled(), &h, 8192);
+        for o in &offers {
+            if o.fit != "big" {
+                assert!(
+                    o.need_gb <= h.budget_gb,
+                    "{} needs {}",
+                    o.model.name,
+                    o.need_gb
+                );
+                assert!(o.words_per_sec >= 4.0, "{} too slow", o.model.name);
+            }
+        }
+        let rec = offers.iter().find(|o| o.recommended).expect("a pick");
+        assert!(
+            rec.pick.size < 2_600_000_000,
+            "{} is {} bytes",
+            rec.model.name,
+            rec.pick.size
+        );
+        assert_ne!(
+            offers.iter().find(|o| o.model.id == "pip").unwrap().fit,
+            "great"
+        );
+        for big in ["sage", "muse", "atlas", "oracle", "titan"] {
+            assert_eq!(
+                offers.iter().find(|o| o.model.id == big).unwrap().fit,
+                "big",
+                "{big}"
+            );
+        }
+        // The engine trims chat memory to fit.
+        let swift = by_id("swift");
+        assert!(
+            need_gb(
+                swift.files[0].size,
+                swift.params,
+                safe_ctx(swift.files[0].size, swift.params, 32768, &h)
+            ) <= h.budget_gb
+        );
+    }
+
+    #[test]
+    #[ignore]
+    fn print_table() {
+        for (ram, chip) in [
+            (8.6, "Apple M2"),
+            (17.2, "Apple M2"),
+            (25.8, "Apple M3"),
+            (34.4, "Apple M2 Pro"),
+        ] {
+            let h = mac(ram, chip);
+            println!("\n{chip} {ram} GB  budget {:.1}", h.budget_gb);
+            for o in offers(bundled(), &h, 8192) {
+                println!(
+                    "  {:8} {:6} {:4.1}GB need {:4.1} {:5.1} w/s {}{}",
+                    o.model.id,
+                    o.pick.quant,
+                    o.pick.size as f64 / 1e9,
+                    o.need_gb,
+                    o.words_per_sec,
+                    o.fit,
+                    if o.recommended { " *" } else { "" }
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn bigger_macs_get_bigger_brains() {
+        let rec = |h: &Hardware| {
+            offers(bundled(), h, 8192)
+                .into_iter()
+                .find(|o| o.recommended)
+                .unwrap()
+        };
+        assert!(rec(&mac(17.2, "Apple M2")).model.params >= 3.5);
+        assert!(rec(&mac(34.4, "Apple M2 Pro")).model.params >= 8.0);
     }
 
     #[test]
     fn processor_only_prefers_small_files() {
-        let mut h = hw(13.0);
+        let mut h = hw(10.0);
         h.backend = "cpu".into();
-        let atlas = bundled().into_iter().find(|m| m.id == "atlas").unwrap();
-        assert_eq!(pick(&atlas, &h, 8192).1, "ok");
-        let spark = bundled().into_iter().find(|m| m.id == "spark").unwrap();
-        assert_eq!(pick(&spark, &h, 8192).1, "great");
+        h.speed_gbs = 25.0;
+        assert_eq!(pick(&by_id("atlas"), &h, 8192).1, "big");
+        assert_eq!(pick(&by_id("spark"), &h, 8192).1, "great");
     }
 
     #[test]

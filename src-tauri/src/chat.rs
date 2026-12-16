@@ -162,6 +162,13 @@ pub async fn send(
         });
     }
     let port = eng.ensure(&bin, &model, p.ctx, &hw, &state.local).await?;
+    state.guard_tripped.store(false, Ordering::Relaxed);
+    state.engine_pid.store(eng.pid(), Ordering::Relaxed);
+    // The engine may run with less chat memory than asked, to protect the computer.
+    let ctx = eng.ctx;
+    let max_tokens = p.max_tokens.min(ctx / 2);
+    // Roughly 3 characters a token; keep room for the reply and the instructions.
+    let mut room = ctx.saturating_sub(max_tokens + 400) as usize * 3;
     db::touch_model(&state.db(), &model.id);
     let _ = ch.send(ChatEvent::Phase {
         phase: "thinking".into(),
@@ -185,6 +192,12 @@ pub async fn send(
         .into_iter()
         .rev()
         .take(24)
+        .take_while(|m| {
+            let n = m.content.len();
+            let fits = n <= room;
+            room = room.saturating_sub(n);
+            fits
+        })
         .collect();
     for m in recent.into_iter().rev() {
         messages.push(json!({"role": m.role, "content": m.content}));
@@ -197,7 +210,7 @@ pub async fn send(
         "temperature": p.temperature,
         "top_p": p.top_p,
         "min_p": p.min_p,
-        "max_tokens": p.max_tokens,
+        "max_tokens": max_tokens,
         "repeat_penalty": p.repeat_penalty,
         "cache_prompt": true,
         "chat_template_kwargs": {"enable_thinking": false},
@@ -211,12 +224,7 @@ pub async fn send(
         .send()
         .await
         .and_then(|r| r.error_for_status())
-        .map_err(|_| {
-            format!(
-                "{} stopped unexpectedly. Try again, or pick a smaller brain.",
-                model.name
-            )
-        })?;
+        .map_err(|_| guard_or(&state, &model.name))?;
 
     let started = Instant::now();
     let mut stream = resp.bytes_stream();
@@ -279,6 +287,14 @@ pub async fn send(
                 let _ = ch.send(ChatEvent::Token { text: clean });
             }
         }
+    }
+    if state.guard_tripped.swap(false, Ordering::Relaxed) {
+        eng.stop().await;
+        drop(eng);
+        if !full.trim().is_empty() {
+            let _ = db::add_message(&state.db(), &conv, "assistant", full.trim(), None);
+        }
+        return Err(guard_or(&state, &model.name));
     }
     drop(eng);
 
@@ -380,5 +396,17 @@ mod tests {
             out.push_str(&f.push(p));
         }
         assert_eq!(out, "Hello <b>there</b>");
+    }
+}
+
+fn guard_message(name: &str) -> String {
+    format!("Paused {name} to keep your computer smooth: memory was running low. Close a few apps or pick a smaller brain, then try again.")
+}
+
+fn guard_or(state: &AppState, name: &str) -> String {
+    if state.guard_tripped.swap(false, Ordering::Relaxed) {
+        guard_message(name)
+    } else {
+        format!("{name} stopped unexpectedly. Try again, or pick a smaller brain.")
     }
 }
