@@ -4,7 +4,7 @@ import {
   type Conversation, type Hardware, type LocalModel, type Offer, type Progress, type Settings, type Tune,
 } from './api';
 
-export type Screen = 'welcome' | 'scan' | 'pick' | 'download' | 'chat';
+export type Screen = 'welcome' | 'scan' | 'pick' | 'download' | 'chat' | 'learn';
 
 export interface Turn {
   role: 'user' | 'assistant';

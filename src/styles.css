@@ -321,3 +321,81 @@ input[type='range'] { width: 100%; accent-color: var(--ember); height: 24px; mar
 .ghost.on { background: var(--raised); color: var(--text); }
 @media (max-width: 900px) { .model-info dl { grid-template-columns: 1fr; gap: 12px; } }
 .dock:has(.model-info) { background: var(--surface); backdrop-filter: none; box-shadow: 0 -20px 60px rgba(0, 0, 0, 0.55); }
+
+/* ---------- learn: understand these models ---------- */
+.learn { padding: 28px 56px 28px; gap: 12px; }
+.learn-top { display: flex; align-items: center; gap: 20px; }
+.dots-nav { flex: 1; display: flex; gap: 6px; }
+.dots-nav button { flex: 1; height: 3px; border-radius: 3px; background: var(--line-2); position: relative; overflow: hidden; padding: 0; }
+.dots-nav button::after { content: ''; position: absolute; inset: -8px 0; }
+.dots-nav button.seen, .dots-nav button.on { background: rgba(255, 122, 61, 0.45); }
+.dots-nav button.on { background: var(--line-2); }
+.dots-nav button.on:not(:has(i)) { background: var(--ember); }
+.dots-nav button i { position: absolute; inset: 0; background: var(--ember); transform-origin: left; animation: fill linear both; }
+@keyframes fill { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+.slide { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); align-items: center; gap: 72px; padding: 0 12px; }
+.stage { display: grid; place-items: center; min-height: 420px; animation: fade 0.6s ease both; }
+.copy { display: flex; flex-direction: column; gap: 18px; max-width: 440px; }
+.copy > * { animation: rise 0.7s var(--ease) both; }
+.copy .step { font-size: 12px; color: var(--faint); letter-spacing: 0.12em; }
+.copy h2 { font-size: 44px; line-height: 1.05; letter-spacing: -0.02em; animation-delay: 0.05s; }
+.copy p { font-size: 17px; line-height: 1.6; color: var(--soft); animation-delay: 0.12s; }
+.copy .keys { display: flex; flex-wrap: wrap; gap: 8px; animation-delay: 0.2s; }
+.key { display: inline-flex; align-items: center; gap: 10px; padding: 8px 14px 8px 8px; border-radius: 999px; border: 1px solid var(--line-2); font-size: 13px; color: var(--muted); }
+.key b { padding: 4px 10px; border-radius: 999px; background: rgba(255, 122, 61, 0.12); color: var(--glow); font-size: 12px; font-weight: 500; }
+.copy .acts { display: flex; gap: 10px; animation-delay: 0.28s; }
+.learn-nav { display: flex; justify-content: space-between; }
+.learn-nav .ghost:disabled { opacity: 0.3; }
+
+.viz { width: 100%; max-width: 520px; display: flex; flex-direction: column; gap: 28px; }
+.viz.center { align-items: center; }
+.bars { position: relative; display: flex; flex-direction: column; gap: 10px; }
+.bars .prompt { font-size: 26px; letter-spacing: -0.01em; margin-bottom: 14px; }
+.bars .blank { color: var(--glow); display: inline-block; min-width: 3ch; border-bottom: 2px solid rgba(255, 179, 107, 0.4); transition: color 0.3s; }
+.pb { display: grid; grid-template-columns: 76px 1fr 44px; align-items: center; gap: 14px; font-size: 14px; animation: rise 0.6s var(--ease) both; transition: opacity 0.4s; }
+.pb .w { color: var(--soft); transition: color 0.3s; }
+.pb .n { font-family: var(--mono); font-size: 12px; color: var(--faint); text-align: right; }
+.pb .bt { height: 10px; border-radius: 6px; background: var(--raised); overflow: hidden; }
+.pb .bt i { display: block; height: 100%; border-radius: 6px; background: linear-gradient(90deg, var(--ember), var(--glow)); transition: width 0.6s var(--ease); animation: grow 0.9s var(--ease) both; transform-origin: left; }
+@keyframes grow { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+.pb.out { opacity: 0.22; }
+.pb.out .bt i { background: var(--faint); }
+.pb.picked .w { color: var(--text); font-weight: 600; }
+.pb.picked .bt { box-shadow: 0 0 0 1px rgba(255, 179, 107, 0.5), 0 0 18px rgba(255, 122, 61, 0.35); }
+.pb.wrong .w { color: #ff9b85; }
+.dial { display: grid; grid-template-columns: auto 1fr; gap: 10px 16px; align-items: center; padding: 16px 20px; border: 1px solid var(--line-2); border-radius: 18px; }
+.dial span { font-family: var(--mono); font-size: 12px; color: var(--glow); }
+.dial b { grid-column: 1 / -1; font-size: 12px; font-weight: 400; color: var(--muted); }
+.dial input { width: 100%; accent-color: var(--ember); }
+
+.tokens { flex-direction: row; flex-wrap: wrap; gap: 8px; justify-content: center; }
+.tok { font-family: var(--mono); font-size: 22px; padding: 10px 14px; border-radius: 12px; background: var(--raised); border: 1px solid var(--line-2); white-space: pre; animation: tok 0.6s var(--ease) both; }
+.tok:nth-child(odd) { border-color: rgba(255, 122, 61, 0.45); }
+@keyframes tok { from { opacity: 0; transform: translateY(18px) scale(0.9); } to { opacity: 1; transform: none; } }
+
+.context { position: relative; height: 360px; overflow: hidden; }
+.context .window { position: absolute; left: -12px; right: -12px; bottom: 0; height: 62%; border: 1.5px solid rgba(255, 122, 61, 0.6); border-radius: 20px; z-index: 2; box-shadow: 0 0 40px rgba(255, 122, 61, 0.12) inset; }
+.context .window span { position: absolute; top: -10px; left: 18px; padding: 0 8px; background: var(--night, #0b0c0f); font-size: 11px; color: var(--glow); }
+.context .flow { display: flex; flex-direction: column; gap: 10px; animation: flow 16s linear infinite; }
+.context::before { content: ''; position: absolute; inset: 0 0 62% 0; z-index: 1; background: linear-gradient(to bottom, var(--night, #0b0c0f) 10%, rgba(11, 12, 15, 0.7)); pointer-events: none; }
+@keyframes flow { from { transform: translateY(0); } to { transform: translateY(-50%); } }
+.bub { max-width: 72%; padding: 10px 16px; border-radius: 16px; font-size: 14px; }
+.bub.you { align-self: flex-end; background: var(--raised); }
+.bub.bot { align-self: flex-start; color: var(--soft); border: 1px solid var(--line-2); }
+
+.size { align-items: center; }
+.size .numgrid { display: grid; grid-template-columns: repeat(12, 14px); gap: 10px; margin: 30px 0; transition: transform 0.7s var(--ease); }
+.size .numgrid i { width: 14px; height: 14px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, var(--glow), var(--ember)); animation: pulse 2.4s ease-in-out infinite; }
+@keyframes pulse { 0%, 100% { opacity: 0.35; } 50% { opacity: 1; } }
+.seg { display: flex; padding: 4px; border-radius: 999px; border: 1px solid var(--line-2); }
+.seg button { height: 34px; padding: 0 18px; border-radius: 999px; font-family: var(--mono); font-size: 13px; color: var(--muted); }
+.seg button.on { background: var(--raised); color: var(--glow); }
+
+.mem .ram { display: flex; height: 64px; border-radius: 16px; overflow: hidden; gap: 4px; }
+.mem .ram span { display: flex; flex-direction: column; justify-content: center; gap: 2px; padding: 0 16px; font-family: var(--mono); font-size: 13px; animation: grow 1s var(--ease) both; transform-origin: left; }
+.mem .ram b { font-family: var(--sans, inherit); font-weight: 500; font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; opacity: 0.75; }
+.mem .keep { background: rgba(123, 224, 168, 0.14); color: var(--safe); }
+.mem .ai { background: rgba(255, 122, 61, 0.16); color: var(--glow); animation-delay: 0.3s !important; }
+.mem .speed { display: flex; flex-wrap: wrap; gap: 6px; }
+.mem .speed span { font-size: 13px; padding: 4px 10px; border-radius: 8px; background: var(--raised); color: var(--muted); animation: tok 0.4s var(--ease) both; }
+@media (max-width: 980px) { .slide { grid-template-columns: 1fr; gap: 28px; } .stage { min-height: 300px; } .copy h2 { font-size: 34px; } }

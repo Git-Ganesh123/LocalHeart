@@ -2,10 +2,11 @@ import { useEffect } from 'react';
 import { UpdatePill } from './components/UpdatePill';
 import { api } from './api';
 import { Heart } from './components/Heart';
-import { IconBrains, IconChat, IconHistory, IconShield, IconTune, IconWifi } from './components/Icons';
+import { IconBrains, IconChat, IconHistory, IconLearn, IconShield, IconTune, IconWifi } from './components/Icons';
 import { Chat } from './screens/Chat';
 import { Download } from './screens/Download';
 import { History } from './screens/History';
+import { Learn } from './screens/Learn';
 import { Pick } from './screens/Pick';
 import { Scan } from './screens/Scan';
 import { Tune } from './screens/Tune';
@@ -36,6 +37,7 @@ export default function App() {
           <button className={`icon-btn ${screen === 'pick' ? 'on' : ''}`} aria-label="Brains" title="Brains" onClick={() => go('pick')}><IconBrains /></button>
           <button className={`icon-btn ${panel === 'history' ? 'on' : ''}`} aria-label="Past chats" title="Past chats" onClick={() => togglePanel('history')}><IconHistory /></button>
           <button className={`icon-btn ${panel === 'tune' ? 'on' : ''}`} aria-label="Tune" title="Tune" onClick={() => togglePanel('tune')}><IconTune /></button>
+          <button className={`icon-btn ${screen === 'learn' ? 'on' : ''}`} aria-label="Understand these models" title="Understand these models" onClick={() => go('learn')}><IconLearn /></button>
           <div className="spacer" />
           <button className={`icon-btn ${settings?.offline ? 'on' : ''}`} aria-pressed={!!settings?.offline}
             aria-label={settings?.offline ? 'Offline mode on' : 'Offline mode off'} title="Offline mode" onClick={toggleOffline}>
@@ -51,6 +53,7 @@ export default function App() {
         {screen === 'pick' && <Pick />}
         {screen === 'download' && <Download />}
         {screen === 'chat' && <Chat />}
+        {screen === 'learn' && <Learn />}
         {panel && <div className="scrim" onClick={() => useApp.setState({ panel: null })} />}
         {panel === 'tune' && <Tune />}
         {panel === 'history' && <History />}
