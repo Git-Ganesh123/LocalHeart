@@ -44,7 +44,7 @@ jobs:
         with:
           tagName: v__VERSION__
           releaseName: LocalHeart v__VERSION__
-          releaseBody: "Download the file for your computer below. First time opening it? See https://git-ganesh123.github.io/localheart/#first-open"
+          releaseBody: "Download the file for your computer below. First time opening it? See https://git-ganesh123.github.io/LocalHeart/#first-open"
           releaseDraft: false
           args: ${{ matrix.args }}
       # Same files under fixed names, so one link always gets the newest:
