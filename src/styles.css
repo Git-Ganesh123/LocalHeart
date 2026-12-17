@@ -490,3 +490,31 @@ input[type='range'] { width: 100%; accent-color: var(--ember); height: 24px; mar
 
 /* App in the background: freeze all motion (no GPU work while you use other apps). */
 html.paused *, html.paused *::before, html.paused *::after { animation-play-state: paused !important; }
+
+/* ---------- liquid glass touches (same family as the website) ----------
+   Static highlights only: no new blur or animation, so no extra GPU work. */
+:root {
+  --liquid: radial-gradient(130% 160% at 30% -10%, #ffe3c7 0%, #ffb36b 26%, #ff7a3d 58%, #db4f1b 100%);
+  --liquid-edge: inset 0 1px 1px rgba(255, 255, 255, 0.6), inset 0 -6px 14px rgba(130, 30, 0, 0.3);
+  --sheen: linear-gradient(160deg, rgba(255, 255, 255, 0.045), rgba(255, 255, 255, 0) 45%);
+  --lip: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  --rim: conic-gradient(from 210deg, rgba(255, 255, 255, 0.26), rgba(255, 150, 100, 0.2), rgba(150, 120, 255, 0.2), rgba(90, 220, 255, 0.2), rgba(255, 255, 255, 0.05) 70%, rgba(255, 255, 255, 0.26));
+}
+.btn, .send:not(.stop), .update-pill button:not(.x) { background: var(--liquid); box-shadow: var(--liquid-edge); }
+.btn:hover:not(:disabled) { box-shadow: var(--liquid-edge), 0 10px 34px rgba(255, 122, 61, 0.35); }
+.card, .composer .box, .lh-sheet, .hh-pop, .update-pill, .fact, .vs-col, .switch-row, .real, .pin { background-image: var(--sheen); box-shadow: var(--lip); }
+.lh-sheet, .hh-pop, .update-pill { box-shadow: var(--lip), 0 24px 60px rgba(0, 0, 0, 0.45); }
+.drawer { background-image: var(--sheen); box-shadow: var(--lip), -30px 0 80px rgba(0, 0, 0, 0.5); }
+.dock { box-shadow: var(--lip); }
+.msg-user { background: linear-gradient(160deg, #2a2d35, #1f2228); box-shadow: var(--lip); }
+
+/* the iridescent rim, like light bending through a bubble */
+.composer .box, .card.on, .drawer, .lh-sheet { position: relative; }
+.drawer { position: absolute; }
+.composer .box::before, .card.on::before, .drawer::before, .lh-sheet::before {
+  content: ''; position: absolute; inset: -1px; border-radius: inherit; padding: 1px; pointer-events: none;
+  background: var(--rim); opacity: 0; transition: opacity 0.4s;
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude;
+}
+.composer .box:focus-within::before, .drawer::before, .lh-sheet::before { opacity: 1; }
+.card.on::before { opacity: 1; background: conic-gradient(from 210deg, rgba(255, 220, 190, 0.7), rgba(255, 122, 61, 0.5), rgba(170, 130, 255, 0.45), rgba(90, 220, 255, 0.4), rgba(255, 122, 61, 0.5) 75%, rgba(255, 220, 190, 0.7)); }
