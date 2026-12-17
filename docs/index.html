@@ -4,91 +4,561 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>LocalHeart · Your own AI, on your computer</title>
-<meta name="description" content="Free, private AI that runs on your own computer. Download for Mac, Windows or Linux.">
-<link rel="icon" href="icon.png">
+<meta name="description" content="Pick any AI, download it in one click and chat with it on your own computer. Private, free, works offline. Mac, Windows and Linux.">
+<meta name="theme-color" content="#08090B">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="icon" href="icon.png" type="image/png">
+<link rel="apple-touch-icon" href="icon.png">
+<meta property="og:title" content="LocalHeart · Your own AI, on your computer">
+<meta property="og:description" content="Pick any AI. Download in one click. Chat privately. Free and open source.">
+<meta property="og:image" content="https://git-ganesh123.github.io/LocalHeart/og.png">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;600&family=Geist+Mono&display=swap">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@300..700&family=Geist+Mono:wght@400;500&display=swap">
 <style>
-  :root { --night:#0B0C0F; --text:#F2F1EE; --muted:#9EA1AA; --line:#23262E; --ember:#FF7A3D; --glow:#FFB36B; }
+  :root {
+    --night: #08090b; --text: #f4f3f0; --soft: #c9cbd1; --muted: #8e919a; --faint: #5d616b;
+    --ember: #ff7a3d; --glow: #ffb36b; --safe: #7be0a8;
+    --glass: rgba(255, 255, 255, .045); --edge: rgba(255, 255, 255, .09);
+    --ease: cubic-bezier(.2, .8, .2, 1);
+    --sans: Geist, ui-sans-serif, system-ui, sans-serif; --mono: 'Geist Mono', ui-monospace, monospace;
+  }
   * { box-sizing: border-box; }
-  body { margin: 0; background: var(--night); color: var(--text); font: 16px/1.6 Geist, system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
-  main { max-width: 720px; margin: 0 auto; padding: 120px 24px 80px; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 40px; }
-  img.heart { width: 132px; filter: drop-shadow(0 0 40px rgba(255,122,61,.45)); animation: beat 2.4s ease-in-out infinite; }
-  @keyframes beat { 0%,100% { transform: scale(1) } 14% { transform: scale(1.055) } 26% { transform: scale(.995) } 38% { transform: scale(1.035) } 55% { transform: scale(1) } }
-  h1 { margin: 0; font-size: clamp(40px, 8vw, 64px); line-height: 1.02; letter-spacing: -.04em; font-weight: 600; }
-  h1 span { color: #FF8F5A; }
-  .lead { margin: 16px 0 0; color: var(--muted); font-size: 18px; }
-  .btn { display: inline-flex; align-items: center; gap: 10px; height: 58px; padding: 0 32px; border-radius: 999px; background: var(--ember); color: #160A03; font-weight: 600; font-size: 17px; text-decoration: none; transition: transform .15s, box-shadow .2s; }
-  .btn:hover { transform: translateY(-1px); box-shadow: 0 12px 36px rgba(255,122,61,.35); }
-  .others { color: var(--muted); font-size: 14px; }
-  .others a { color: var(--muted); }
+  html { scroll-behavior: smooth; }
+  body { margin: 0; background: var(--night); color: var(--text); font: 16px/1.6 var(--sans); -webkit-font-smoothing: antialiased; overflow-x: hidden; }
+  a { color: inherit; text-decoration: none; }
+  ::selection { background: rgba(255, 122, 61, .35); }
+  :focus-visible { outline: 2px solid var(--glow); outline-offset: 4px; border-radius: 10px; }
+  .mono { font-family: var(--mono); }
+  .wrap { width: min(1120px, calc(100% - 48px)); margin: 0 auto; }
+
+  /* ambient light behind the glass */
+  .ambient { position: fixed; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; }
+  .ambient i { position: absolute; border-radius: 50%; filter: blur(110px); opacity: .5; animation: drift 26s ease-in-out infinite alternate; }
+  .ambient i:nth-child(1) { width: 46vw; height: 46vw; left: -12vw; top: 60vh; background: #ff6a2b; opacity: .22; }
+  .ambient i:nth-child(2) { width: 38vw; height: 38vw; right: -10vw; top: 120vh; background: #6b5cff; opacity: .16; animation-duration: 32s; }
+  .ambient i:nth-child(3) { width: 30vw; height: 30vw; left: 30vw; top: 210vh; background: #2fd0ff; opacity: .1; animation-duration: 38s; }
+  @keyframes drift { to { transform: translate3d(8vw, -30vh, 0) scale(1.15); } }
+
+  /* glass */
+  .glass {
+    position: relative; isolation: isolate; border-radius: 28px;
+    background: linear-gradient(160deg, rgba(255,255,255,.075), rgba(255,255,255,.018) 45%, rgba(255,255,255,.03));
+    backdrop-filter: blur(22px) saturate(170%); -webkit-backdrop-filter: blur(22px) saturate(170%);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.14), inset 0 -1px 0 rgba(255,255,255,.04), 0 30px 80px -20px rgba(0,0,0,.6);
+  }
+  .glass::before { /* iridescent rim, like light through a bubble */
+    content: ''; position: absolute; inset: 0; border-radius: inherit; padding: 1px; pointer-events: none; z-index: 2;
+    background: conic-gradient(from var(--rim, 210deg), rgba(255,255,255,.28), rgba(255,150,100,.22), rgba(150,120,255,.22), rgba(90,220,255,.22), rgba(255,255,255,.06) 70%, rgba(255,255,255,.28));
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude;
+  }
+  .glass::after { /* light that follows the pointer */
+    content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; z-index: -1; opacity: 0; transition: opacity .4s;
+    background: radial-gradient(380px circle at var(--x, 50%) var(--y, 0%), rgba(255,255,255,.09), transparent 60%);
+  }
+  .glass:hover::after { opacity: 1; }
+
+  /* nav */
+  nav.glass { position: fixed; top: 18px; left: 50%; transform: translateX(-50%); z-index: 20; display: flex; align-items: center; gap: 6px; padding: 6px 6px 6px 16px; border-radius: 999px; }
+  nav .brand { display: flex; align-items: center; gap: 10px; font-weight: 600; letter-spacing: -.02em; margin-right: 18px; }
+  nav .brand img { width: 22px; height: 22px; filter: drop-shadow(0 0 10px rgba(255,122,61,.55)); }
+  nav a.l { font-size: 14px; color: var(--muted); padding: 8px 14px; border-radius: 999px; transition: color .2s, background .2s; }
+  nav a.l:hover { color: var(--text); background: rgba(255,255,255,.06); }
+  nav a.get { font-size: 14px; font-weight: 600; padding: 8px 16px; border-radius: 999px; background: var(--text); color: #0b0c0f; }
+
+  /* hero */
+  .hero { position: relative; min-height: 100svh; display: grid; place-items: center; text-align: center; padding: 120px 24px 72px; overflow: hidden; }
+  #fx { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 0; }
+  .hero-in { position: relative; z-index: 1; display: flex; flex-direction: column; align-items: center; gap: 28px; }
+  .eyebrow { font-family: var(--mono); font-size: 12px; letter-spacing: .22em; color: var(--muted); text-transform: uppercase; }
+  .eyebrow b { color: var(--glow); font-weight: 500; }
+  h1 { margin: 0; font-weight: 600; font-size: clamp(34px, 10.2vw, 168px); line-height: .92; letter-spacing: -.055em; }
+  h1 span { display: block; padding: 0 .04em; }
+  h1 span + span { background: linear-gradient(90deg, #ffd2a6, #ff8f5a 40%, #ff5e3a); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .fx-on h1, .fx-on h1 span { color: transparent; background: none; } /* the canvas draws it, so bubbles can bend it */
+  .lead { margin: 0; max-width: 520px; font-size: clamp(17px, 2vw, 20px); color: var(--soft); font-weight: 400; }
+  .cta { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 12px; margin-top: 8px; }
+  .others { font-size: 13px; color: var(--faint); }
+  .others a { color: var(--muted); transition: color .2s; }
   .others a:hover { color: var(--text); }
-  .mono { font-family: 'Geist Mono', monospace; font-size: 12px; color: #6B6F79; }
-  section { width: 100%; text-align: left; border-top: 1px solid var(--line); padding-top: 40px; }
-  h2 { font-size: 22px; letter-spacing: -.02em; margin: 0 0 20px; font-weight: 600; }
-  details { border: 1px solid var(--line); border-radius: 16px; padding: 16px 20px; margin-bottom: 10px; }
-  summary { cursor: pointer; font-weight: 600; }
-  ol { margin: 12px 0 0; padding-left: 20px; color: #C9CBD1; }
-  li { margin: 4px 0; }
-  code { font-family: 'Geist Mono', monospace; font-size: 13px; background: #16181E; padding: 2px 6px; border-radius: 6px; }
-  footer { color: #6B6F79; font-size: 13px; }
+  .scroll-cue { position: absolute; bottom: 28px; left: 50%; z-index: 1; width: 22px; height: 36px; margin-left: -11px; border-radius: 12px; border: 1px solid rgba(255,255,255,.16); }
+  .scroll-cue::after { content: ''; position: absolute; left: 50%; top: 7px; width: 3px; height: 7px; margin-left: -1.5px; border-radius: 2px; background: var(--muted); animation: cue 2s var(--ease) infinite; }
+  @keyframes cue { 0% { opacity: 0; transform: translateY(-3px); } 40% { opacity: 1; } 100% { opacity: 0; transform: translateY(10px); } }
+
+  /* buttons */
+  .liquid {
+    position: relative; overflow: hidden; display: inline-flex; align-items: center; gap: 12px; height: 62px; padding: 0 32px 0 26px;
+    border-radius: 999px; color: #1a0a02; font-weight: 600; font-size: 17px; letter-spacing: -.01em;
+    background: radial-gradient(130% 160% at 30% -10%, #ffe3c7 0%, #ffb36b 26%, #ff7a3d 58%, #db4f1b 100%);
+    box-shadow: inset 0 1.5px 1px rgba(255,255,255,.75), inset 0 -10px 20px rgba(130,30,0,.35), 0 0 0 1px rgba(255,190,140,.45), 0 14px 44px -6px rgba(255,110,50,.55);
+    transition: transform .25s var(--ease), box-shadow .3s;
+  }
+  .liquid::after { content: ''; position: absolute; top: 0; bottom: 0; width: 40%; left: -60%; background: linear-gradient(100deg, transparent, rgba(255,255,255,.55), transparent); transform: skewX(-20deg); }
+  .liquid:hover { transform: translateY(-2px) scale(1.015); box-shadow: inset 0 1.5px 1px rgba(255,255,255,.75), inset 0 -10px 20px rgba(130,30,0,.35), 0 0 0 1px rgba(255,190,140,.6), 0 22px 60px -6px rgba(255,110,50,.7); }
+  .liquid:hover::after { left: 130%; transition: left .9s var(--ease); }
+  .liquid:active { transform: scale(.98); }
+  .liquid svg { flex: none; }
+  .soft-btn { display: inline-flex; align-items: center; gap: 10px; height: 62px; padding: 0 28px; border-radius: 999px; font-size: 16px; color: var(--soft); transition: color .2s, transform .25s var(--ease); }
+  .soft-btn:hover { color: var(--text); transform: translateY(-2px); }
+
+  /* sections */
+  section { padding: 140px 0; }
+  .head { text-align: center; display: flex; flex-direction: column; align-items: center; gap: 18px; margin-bottom: 72px; }
+  .kicker { font-family: var(--mono); font-size: 12px; letter-spacing: .2em; text-transform: uppercase; color: var(--glow); }
+  h2 { margin: 0; font-size: clamp(38px, 5.6vw, 72px); line-height: 1; letter-spacing: -.045em; font-weight: 600; }
+  h2 em { font-style: normal; color: var(--muted); }
+  .sub { margin: 0; color: var(--muted); font-size: 18px; max-width: 520px; }
+  .reveal { opacity: 0; transform: translateY(28px); transition: opacity 1s var(--ease), transform 1s var(--ease); }
+  .reveal.in { opacity: 1; transform: none; }
+
+  /* app window demo */
+  .demo { padding-top: 40px; }
+  .window { max-width: 980px; margin: 0 auto; padding: 0; overflow: hidden; border-radius: 26px; }
+  .w-top { display: flex; align-items: center; gap: 8px; height: 46px; padding: 0 18px; border-bottom: 1px solid rgba(255,255,255,.06); }
+  .w-top i { width: 11px; height: 11px; border-radius: 50%; background: rgba(255,255,255,.14); }
+  .w-body { display: grid; grid-template-columns: 64px 1fr; min-height: 460px; }
+  .w-rail { display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 18px 0; border-right: 1px solid rgba(255,255,255,.06); }
+  .w-rail img { width: 26px; margin-bottom: 14px; filter: drop-shadow(0 0 10px rgba(255,122,61,.5)); }
+  .w-rail b { width: 34px; height: 34px; border-radius: 11px; background: rgba(255,255,255,.04); }
+  .w-rail b:first-of-type { background: rgba(255,255,255,.09); }
+  .w-main { display: flex; flex-direction: column; padding: 20px 28px 24px; min-width: 0; }
+  .w-bar { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+  .w-pill { display: flex; align-items: center; gap: 10px; height: 38px; padding: 0 16px 0 10px; border-radius: 999px; border: 1px solid rgba(255,255,255,.1); font-size: 14px; font-weight: 600; }
+  .w-pill img { width: 20px; }
+  .w-pill small { font-family: var(--mono); font-weight: 400; color: var(--faint); font-size: 11px; }
+  .w-safe { font-size: 12px; color: var(--safe); padding: 6px 12px; border-radius: 999px; background: rgba(123,224,168,.08); white-space: nowrap; }
+  .w-chat { flex: 1; display: flex; flex-direction: column; gap: 22px; max-width: 600px; width: 100%; margin: 36px auto 24px; text-align: left; }
+  .w-user { align-self: flex-end; max-width: 80%; padding: 11px 18px; border-radius: 20px 20px 6px 20px; background: rgba(255,255,255,.08); font-size: 15px; animation: pop .5s var(--ease) both; }
+  .w-bot { display: flex; gap: 14px; font-size: 15px; color: #e7e6e2; line-height: 1.7; min-height: 6.8em; }
+  .w-bot img { width: 22px; height: 22px; flex: none; margin-top: 3px; filter: drop-shadow(0 0 8px rgba(255,122,61,.5)); }
+  .w-bot span { white-space: pre-line; }
+  .w-bot span::after { content: ''; display: inline-block; width: 7px; height: 15px; margin-left: 3px; vertical-align: -2px; border-radius: 2px; background: #ff8f5a; animation: caret 1s steps(1) infinite; }
+  .w-bot.done span::after { display: none; }
+  @keyframes caret { 50% { opacity: 0; } }
+  @keyframes pop { from { opacity: 0; transform: translateY(10px) scale(.97); } to { opacity: 1; transform: none; } }
+  .w-box { max-width: 600px; width: 100%; margin: 0 auto; display: flex; align-items: center; justify-content: space-between; height: 54px; padding: 0 7px 0 20px; border-radius: 999px; border: 1px solid rgba(255,255,255,.1); background: rgba(0,0,0,.2); color: var(--faint); font-size: 14px; }
+  .w-box b { width: 40px; height: 40px; border-radius: 50%; background: var(--ember); display: grid; place-items: center; color: #1a0a02; }
+  .stats { display: flex; justify-content: center; flex-wrap: wrap; gap: 56px; margin-top: 64px; }
+  .stat { text-align: center; }
+  .stat b { display: block; font-size: 40px; font-weight: 600; letter-spacing: -.04em; }
+  .stat span { font-size: 13px; color: var(--muted); }
+
+  /* why */
+  .cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
+  .card { padding: 40px 40px 44px; display: flex; flex-direction: column; gap: 14px; min-height: 280px; transition: transform .5s var(--ease); }
+  .card:hover { transform: translateY(-4px); }
+  .card .ic { width: 52px; height: 52px; border-radius: 16px; display: grid; place-items: center; margin-bottom: auto; color: var(--glow);
+    background: radial-gradient(circle at 30% 25%, rgba(255,255,255,.22), rgba(255,255,255,.03) 60%); box-shadow: inset 0 1px 0 rgba(255,255,255,.25), inset 0 0 0 1px rgba(255,255,255,.06), 0 8px 24px rgba(255,122,61,.15); }
+  .card h3 { margin: 28px 0 0; font-size: 26px; font-weight: 600; letter-spacing: -.03em; }
+  .card p { margin: 0; color: var(--muted); font-size: 16px; max-width: 380px; }
+
+  /* compare */
+  .compare { max-width: 880px; margin: 0 auto; padding: 12px 12px; }
+  .row { display: grid; grid-template-columns: 1.6fr repeat(3, 1fr); align-items: center; min-height: 64px; padding: 0 24px; border-radius: 18px; font-size: 15px; }
+  .row + .row { border-top: 1px solid rgba(255,255,255,.05); }
+  .row.th { min-height: 56px; font-family: var(--mono); font-size: 11.5px; letter-spacing: .08em; text-transform: uppercase; color: var(--faint); }
+  .row > :not(:first-child) { text-align: center; }
+  .row .us { color: var(--glow); }
+  .row.th .us { font-weight: 500; }
+  .y, .n, .m { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; font-size: 13px; }
+  .y { background: rgba(123,224,168,.12); color: var(--safe); }
+  .us .y { background: rgba(255,122,61,.16); color: var(--glow); box-shadow: 0 0 18px rgba(255,122,61,.35); }
+  .n { color: var(--faint); }
+  .m { width: auto; padding: 0 10px; border-radius: 999px; font-size: 12px; color: var(--muted); background: rgba(255,255,255,.05); }
+
+  /* more */
+  .chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; max-width: 860px; margin: 0 auto; }
+  .chip { display: inline-flex; align-items: center; gap: 10px; height: 50px; padding: 0 22px; border-radius: 999px; font-size: 15px; color: var(--soft); }
+  .chip i { width: 6px; height: 6px; border-radius: 50%; background: var(--glow); box-shadow: 0 0 10px var(--ember); }
+
+  /* final */
+  .final { text-align: center; padding: 160px 0 120px; }
+  .final .heart { width: 140px; filter: drop-shadow(0 0 50px rgba(255,122,61,.55)); animation: beat 2.4s ease-in-out infinite; }
+  @keyframes beat { 0%,100% { transform: scale(1) } 14% { transform: scale(1.055) } 26% { transform: scale(.995) } 38% { transform: scale(1.035) } 55% { transform: scale(1) } }
+  .final h2 { margin: 40px 0 40px; }
+
+  /* first open */
+  #first-open { padding: 80px 0 100px; }
+  .help { max-width: 720px; margin: 0 auto; display: flex; flex-direction: column; gap: 12px; }
+  .help h3 { margin: 0 0 6px; font-size: 22px; letter-spacing: -.02em; font-weight: 600; }
+  .help > p { margin: 0 0 16px; color: var(--muted); font-size: 15px; }
+  details { border-radius: 20px; padding: 18px 24px; }
+  summary { cursor: pointer; font-weight: 600; list-style: none; display: flex; justify-content: space-between; align-items: center; }
+  summary::-webkit-details-marker { display: none; }
+  summary::after { content: '+'; font-weight: 300; font-size: 22px; color: var(--muted); transition: transform .3s var(--ease); }
+  details[open] summary::after { transform: rotate(45deg); }
+  details p { color: var(--muted); font-size: 14px; margin: 14px 0 0; }
+  ol { margin: 12px 0 0; padding-left: 20px; color: var(--soft); font-size: 15px; }
+  li { margin: 6px 0; }
+
+  footer { padding: 48px 0 64px; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 16px; font-size: 13px; color: var(--faint); border-top: 1px solid rgba(255,255,255,.06); }
   footer a { color: var(--muted); }
+  footer a:hover { color: var(--text); }
+
+  @media (max-width: 760px) {
+    nav a.l { display: none; }
+    section { padding: 96px 0; }
+    .cards { grid-template-columns: 1fr; }
+    .card { min-height: 0; padding: 32px; }
+    .w-body { grid-template-columns: 1fr; min-height: 420px; }
+    .w-rail { display: none; }
+    .w-main { padding: 16px; }
+    .w-safe { display: none; }
+    .row { grid-template-columns: 1.4fr repeat(3, .8fr); padding: 0 10px; font-size: 13px; }
+    .row.th { font-size: 9.5px; letter-spacing: .02em; }
+    .stats { gap: 32px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation: none !important; transition: none !important; }
+    .reveal { opacity: 1; transform: none; }
+  }
 </style>
 </head>
 <body>
-<main>
-  <img class="heart" src="icon.png" alt="">
-  <div>
-    <h1>Your own AI.<br><span>On your computer.</span></h1>
-    <p class="lead">Private. Free. Works offline.</p>
+<div class="ambient" aria-hidden="true"><i></i><i></i><i></i></div>
+
+<nav class="glass">
+  <a class="brand" href="#top"><img src="icon.svg" alt="">LocalHeart</a>
+  <a class="l" href="#why">Why</a>
+  <a class="l" href="#first-open">Help</a>
+  <a class="l" href="https://github.com/Git-Ganesh123/localheart">GitHub</a>
+  <a class="get" href="#top" data-dl>Download</a>
+</nav>
+
+<header class="hero" id="top">
+  <canvas id="fx" aria-hidden="true"></canvas>
+  <div class="hero-in">
+    <p class="eyebrow">Free <b>·</b> Private <b>·</b> Offline</p>
+    <h1 id="title"><span>Your own AI.</span><span>On your computer.</span></h1>
+    <p class="lead">Pick any AI. Download it in one click. Chat with it on your computer, free forever.</p>
+    <div class="cta">
+      <a id="dl" class="liquid" data-dl href="https://github.com/Git-Ganesh123/localheart/releases/latest/download/LocalHeart-Mac-AppleChip.dmg">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v12M6 11l6 6 6-6M5 20h14"/></svg>
+        <span>Download for Mac</span>
+      </a>
+      <a class="soft-btn" href="#why">Why it's different <span aria-hidden="true">→</span></a>
+    </div>
+    <p class="others">
+      <a href="https://github.com/Git-Ganesh123/localheart/releases/latest/download/LocalHeart-Mac-AppleChip.dmg">Mac (Apple chip)</a> ·
+      <a href="https://github.com/Git-Ganesh123/localheart/releases/latest/download/LocalHeart-Mac-Intel.dmg">Mac (Intel)</a> ·
+      <a href="https://github.com/Git-Ganesh123/localheart/releases/latest/download/LocalHeart-Windows.exe">Windows</a> ·
+      <a href="https://github.com/Git-Ganesh123/localheart/releases/latest/download/LocalHeart-Linux.deb">Linux .deb</a> ·
+      <a href="https://github.com/Git-Ganesh123/localheart/releases/latest/download/LocalHeart-Linux.AppImage">AppImage</a>
+      <br><span class="mono">About 5 MB · open source · MIT</span>
+    </p>
   </div>
+  <a class="scroll-cue" href="#demo" aria-label="Scroll down"></a>
+</header>
 
-  <a id="dl" class="btn" href="https://github.com/Git-Ganesh123/localheart/releases/latest/download/LocalHeart-Mac-AppleChip.dmg">Download for Mac</a>
-  <p class="others">
-    <a href="https://github.com/Git-Ganesh123/localheart/releases/latest/download/LocalHeart-Mac-AppleChip.dmg">Mac (Apple chip)</a> ·
-    <a href="https://github.com/Git-Ganesh123/localheart/releases/latest/download/LocalHeart-Mac-Intel.dmg">Mac (Intel)</a> ·
-    <a href="https://github.com/Git-Ganesh123/localheart/releases/latest/download/LocalHeart-Windows.exe">Windows</a> ·
-    <a href="https://github.com/Git-Ganesh123/localheart/releases/latest/download/LocalHeart-Linux.deb">Linux .deb</a> ·
-    <a href="https://github.com/Git-Ganesh123/localheart/releases/latest/download/LocalHeart-Linux.AppImage">Linux AppImage</a>
-  </p>
-  <p class="mono">Free · about 5 MB · nothing else to install</p>
+<section class="demo" id="demo">
+  <div class="wrap">
+    <div class="window glass reveal" aria-label="LocalHeart chatting">
+      <div class="w-top"><i></i><i></i><i></i></div>
+      <div class="w-body">
+        <div class="w-rail"><img src="icon.svg" alt=""><b></b><b></b><b></b><b></b></div>
+        <div class="w-main">
+          <div class="w-bar">
+            <div class="w-pill"><img src="icon.svg" alt=""><span id="w-model">Qwen3 4B</span> <small>on your computer</small></div>
+            <div class="w-safe">● Nothing leaves this computer</div>
+          </div>
+          <div class="w-chat" id="w-chat"></div>
+          <div class="w-box">Ask anything <b><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 19V5M6 11l6-6 6 6"/></svg></b></div>
+        </div>
+      </div>
+    </div>
+    <div class="stats reveal">
+      <div class="stat"><b>0</b><span>accounts</span></div>
+      <div class="stat"><b>$0</b><span>per message</span></div>
+      <div class="stat"><b>1</b><span>click to install</span></div>
+      <div class="stat"><b>100%</b><span>on your computer</span></div>
+    </div>
+  </div>
+</section>
 
-  <section id="first-open">
-    <h2>First time opening it</h2>
-    <p class="others" style="margin:0 0 20px">LocalHeart is free, so it isn't signed by Apple or Microsoft yet. Your computer will ask once. That's normal.</p>
-    <details open>
+<section id="why">
+  <div class="wrap">
+    <div class="head reveal">
+      <span class="kicker">Why LocalHeart</span>
+      <h2>Not another chatbot.<br><em>Your own.</em></h2>
+      <p class="sub">Running AI yourself used to mean terminals and jargon. Now it's one click.</p>
+    </div>
+    <div class="cards">
+      <div class="card glass reveal">
+        <div class="ic"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4M8 10l2.5 2.5L16 7"/></svg></div>
+        <h3>Picks what fits</h3>
+        <p>It checks your computer and shows which AIs run great on it. It won't let one freeze your machine.</p>
+      </div>
+      <div class="card glass reveal">
+        <div class="ic"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg></div>
+        <h3>Any AI, one search</h3>
+        <p>All of Hugging Face and the Ollama library, with friendly names. One click to download.</p>
+      </div>
+      <div class="card glass reveal">
+        <div class="ic"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg></div>
+        <h3>Settings in plain words</h3>
+        <p>Imagination. Answer length. Memory. The real numbers wait behind Advanced.</p>
+      </div>
+      <div class="card glass reveal">
+        <div class="ic"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></div>
+        <h3>Nothing leaves</h3>
+        <p>Your chats stay in one file on your computer. Switch on Offline and it never touches the internet.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="head reveal">
+      <span class="kicker">Side by side</span>
+      <h2>The best of both.</h2>
+    </div>
+    <div class="compare glass reveal" role="table" aria-label="LocalHeart compared">
+      <div class="row th" role="row"><span role="columnheader"></span><span role="columnheader">Cloud AI</span><span role="columnheader">Other local apps</span><span role="columnheader" class="us">LocalHeart</span></div>
+      <div class="row" role="row"><span role="cell">Chats stay with you</span><span role="cell"><b class="n">✕</b></span><span role="cell"><b class="y">✓</b></span><span role="cell" class="us"><b class="y">✓</b></span></div>
+      <div class="row" role="row"><span role="cell">Free, no limits</span><span role="cell"><b class="n">✕</b></span><span role="cell"><b class="y">✓</b></span><span role="cell" class="us"><b class="y">✓</b></span></div>
+      <div class="row" role="row"><span role="cell">Works offline</span><span role="cell"><b class="n">✕</b></span><span role="cell"><b class="y">✓</b></span><span role="cell" class="us"><b class="y">✓</b></span></div>
+      <div class="row" role="row"><span role="cell">No jargon, anyone can use it</span><span role="cell"><b class="y">✓</b></span><span role="cell"><b class="m">rarely</b></span><span role="cell" class="us"><b class="y">✓</b></span></div>
+      <div class="row" role="row"><span role="cell">Knows what your computer can run</span><span role="cell"><b class="n">–</b></span><span role="cell"><b class="m">some</b></span><span role="cell" class="us"><b class="y">✓</b></span></div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="head reveal">
+      <span class="kicker">Also inside</span>
+      <h2>Small touches.<br><em>Big difference.</em></h2>
+    </div>
+    <div class="chips reveal">
+      <span class="chip glass"><i></i>Teach it your files</span>
+      <span class="chip glass"><i></i>Brain vs brain</span>
+      <span class="chip glass"><i></i>Share a brain with a friend</span>
+      <span class="chip glass"><i></i>Eco mode on battery</span>
+      <span class="chip glass"><i></i>Heart health</span>
+      <span class="chip glass"><i></i>Learn how AI works</span>
+      <span class="chip glass"><i></i>Family mode</span>
+      <span class="chip glass"><i></i>Updates itself</span>
+    </div>
+  </div>
+</section>
+
+<section class="final">
+  <div class="wrap reveal">
+    <img class="heart" src="icon.svg" alt="">
+    <h2>Give your computer<br>a heart.</h2>
+    <a class="liquid" data-dl href="https://github.com/Git-Ganesh123/localheart/releases/latest/download/LocalHeart-Mac-AppleChip.dmg">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v12M6 11l6 6 6-6M5 20h14"/></svg>
+      <span>Download for Mac</span>
+    </a>
+  </div>
+</section>
+
+<section id="first-open">
+  <div class="wrap help">
+    <h3>First time opening it</h3>
+    <p>LocalHeart is free, so it isn't signed by Apple or Microsoft yet. Your computer asks once. That's normal.</p>
+    <details class="glass" open>
       <summary>Mac: one-time “Open Anyway” step</summary>
-      <p class="others" style="margin:0 0 12px">LocalHeart isn’t Apple-notarized yet, so macOS asks once. This is expected.</p>
       <ol>
         <li>Open the <b>.dmg</b> and drag LocalHeart into Applications. Not sure which Mac you have? Apple menu → About This Mac: “Apple M…” means Apple chip.</li>
         <li>Open LocalHeart. When it says it can't verify the app, click <b>Done</b>.</li>
         <li>Open <b>System Settings → Privacy &amp; Security</b>, scroll down, click <b>Open Anyway</b>, and confirm.</li>
       </ol>
-      <p class="others" style="margin:12px 0 0">After that it opens normally, and updates don’t ask again.</p>
+      <p>After that it opens normally, and updates don't ask again.</p>
     </details>
-    <details>
+    <details class="glass">
       <summary>Windows</summary>
       <ol>
         <li>Open <b>LocalHeart-Windows.exe</b>.</li>
         <li>If a blue window says “Windows protected your PC”, click <b>More info → Run anyway</b>.</li>
       </ol>
     </details>
-    <details>
+    <details class="glass">
       <summary>Linux</summary>
       <ol>
         <li>Ubuntu or Debian: open the <b>.deb</b> to install.</li>
         <li>Anywhere else: download the <b>.AppImage</b>, right-click → Properties → allow running, then open it.</li>
       </ol>
     </details>
-  </section>
+  </div>
+</section>
 
-  <footer>Open source · <a href="https://github.com/Git-Ganesh123/localheart">GitHub</a> · MIT · by Ganesh</footer>
-</main>
+<div class="wrap"><footer><span>LocalHeart · open source · MIT · by Ganesh</span><span><a href="https://github.com/Git-Ganesh123/localheart">GitHub</a> · <a href="https://github.com/Git-Ganesh123/localheart/blob/main/docs/FAQ.md">FAQ</a> · <a href="https://github.com/Git-Ganesh123/localheart/releases">All versions</a></span></footer></div>
+
 <script>
-  // One click: point the big button at the file for this computer.
-  const ua = navigator.userAgent, b = document.getElementById('dl'), base = 'https://github.com/Git-Ganesh123/localheart/releases/latest/download/';
-  if (/Win/.test(ua)) { b.href = base + 'LocalHeart-Windows.exe'; b.textContent = 'Download for Windows'; }
-  else if (/Linux/.test(ua) && !/Android/.test(ua)) { b.href = base + 'LocalHeart-Linux.AppImage'; b.textContent = 'Download for Linux'; }
+// ---------- one click: every download button points at this computer's file ----------
+(() => {
+  const ua = navigator.userAgent, base = 'https://github.com/Git-Ganesh123/localheart/releases/latest/download/';
+  let file = 'LocalHeart-Mac-AppleChip.dmg', name = 'Mac';
+  if (/Win/.test(ua)) { file = 'LocalHeart-Windows.exe'; name = 'Windows'; }
+  else if (/Linux/.test(ua) && !/Android/.test(ua)) { file = 'LocalHeart-Linux.AppImage'; name = 'Linux'; }
+  document.querySelectorAll('a.liquid[data-dl]').forEach(a => { a.href = base + file; a.querySelector('span').textContent = 'Download for ' + name; });
+})();
+
+// ---------- glass light follows the pointer ----------
+document.addEventListener('pointermove', e => {
+  const g = e.target.closest && e.target.closest('.glass');
+  if (!g) return;
+  const r = g.getBoundingClientRect();
+  g.style.setProperty('--x', (e.clientX - r.left) + 'px');
+  g.style.setProperty('--y', (e.clientY - r.top) + 'px');
+}, { passive: true });
+
+// ---------- reveal on scroll ----------
+const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } }), { threshold: .15 });
+document.querySelectorAll('.reveal').forEach((el, i) => { el.style.transitionDelay = (el.classList.contains('card') ? (i % 2) * 90 : 0) + 'ms'; io.observe(el); });
+
+// ---------- the demo chat types itself ----------
+(() => {
+  const chat = document.getElementById('w-chat'), model = document.getElementById('w-model');
+  const talks = [
+    ['Qwen3 4B', 'Explain black holes like I\u2019m ten.', 'A black hole is a spot in space where gravity pulls so hard that nothing can get out, not even light. It forms when a giant star runs out of fuel and squeezes itself into a tiny space.'],
+    ['Gemma 3 4B', 'Write a haiku about coffee.', 'Steam curls from the cup\na small sun warms both my hands\nthe day can begin'],
+    ['Llama 3.2 3B', 'Fix my sentence: teh quick brwon fox', 'The quick brown fox.\n\nTwo small fixes: \u201cteh\u201d \u2192 \u201cthe\u201d and \u201cbrwon\u201d \u2192 \u201cbrown\u201d.'],
+  ];
+  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let k = 0, running = false;
+  const wait = ms => new Promise(r => setTimeout(r, ms));
+  async function play() {
+    running = true;
+    for (;;) {
+      const [m, q, a] = talks[k++ % talks.length];
+      model.textContent = m;
+      chat.innerHTML = '<div class="w-user"></div><div class="w-bot"><img src="icon.svg" alt=""><span></span></div>';
+      chat.firstChild.textContent = q;
+      const bot = chat.lastChild, out = bot.querySelector('span');
+      if (still) { out.textContent = a; bot.classList.add('done'); return; }
+      await wait(700);
+      const words = a.split(/(\s+)/);
+      for (const w of words) { out.textContent += w; await wait(w.trim() ? 38 + Math.random() * 40 : 0); }
+      bot.classList.add('done');
+      await wait(3200);
+    }
+  }
+  new IntersectionObserver((es, o) => { if (es[0].isIntersecting && !running) { play(); o.disconnect(); } }, { threshold: .3 }).observe(chat);
+})();
+
+// ---------- liquid glass bubbles that bend the headline (WebGL) ----------
+(async () => {
+  const canvas = document.getElementById('fx'), hero = document.querySelector('.hero'), title = document.getElementById('title');
+  const gl = canvas.getContext('webgl', { antialias: false, premultipliedAlpha: false });
+  if (!gl) return;
+  try { await document.fonts.load('600 100px Geist'); } catch (e) {}
+  document.documentElement.classList.add('fx-on');
+
+  const VS = 'attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}';
+  const FS = `
+  precision highp float;
+  uniform sampler2D T; uniform vec2 R; uniform vec4 B[9]; uniform float K, t;
+  vec2 F(vec2 p){ // smooth-union of spheres: x = distance, y = blended radius
+    float d=1e5, r=1.;
+    for(int i=0;i<9;i++){ float di=length(p-B[i].xy)-B[i].z;
+      float h=clamp(.5+.5*(di-d)/K,0.,1.); d=mix(di,d,h)-K*h*(1.-h); r=mix(B[i].z,r,h); }
+    return vec2(d,r);
+  }
+  float H(vec2 p){ vec2 f=F(p); float x=-f.x; return sqrt(max(x*(2.*f.y-x),0.)); }
+  vec3 iri(float a){ return .5+.5*cos(6.2831*(a+vec3(0.,.33,.67))); }
+  void main(){
+    vec2 p=vec2(gl_FragCoord.x, R.y-gl_FragCoord.y);
+    vec2 f=F(p);
+    vec3 base=texture2D(T,p/R).rgb;
+    if(f.x>2.){ gl_FragColor=vec4(base,1.); return; }
+    float h=H(p), hx=H(p+vec2(1.,0.)), hy=H(p+vec2(0.,1.));
+    vec3 n=normalize(vec3(h-hx, h-hy, 1.));
+    float rim=1.-n.z;
+    float ln=length(n.xy);
+    vec2 o=-n.xy*f.y*(.05+.38*ln*ln*ln*ln*ln);
+    vec3 col;
+    col.r=texture2D(T,(p+o*.93)/R).r;
+    col.g=texture2D(T,(p+o)/R).g;
+    col.b=texture2D(T,(p+o*1.08)/R).b;
+    col=mix(col, col*vec3(.92,.95,1.05), .5);
+    float fr=pow(rim,2.2);
+    col+=iri(atan(n.y,n.x)/6.2831+t*.03+rim)*fr*.38;
+    vec3 L=normalize(vec3(-.55,-.6,.75));
+    col+=pow(max(dot(reflect(-L,n),vec3(0.,0.,1.)),0.),90.)*1.1;
+    vec3 L2=normalize(vec3(.6,.7,.5));
+    col+=pow(max(dot(reflect(-L2,n),vec3(0.,0.,1.)),0.),30.)*.18;
+    col+=smoothstep(.9,1.,rim)*.18;
+    float m=smoothstep(1.5,-1.,f.x);
+    gl_FragColor=vec4(mix(base,col,m),1.);
+  }`;
+  const sh = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw gl.getShaderInfoLog(s); return s; };
+  const prog = gl.createProgram();
+  try { gl.attachShader(prog, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, FS)); } catch (e) { document.documentElement.classList.remove('fx-on'); return; }
+  gl.linkProgram(prog); gl.useProgram(prog);
+  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+  const loc = gl.getAttribLocation(prog, 'p'); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+  const U = n => gl.getUniformLocation(prog, n);
+  const uR = U('R'), uB = U('B'), uK = U('K'), uT = U('t');
+  const tex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, tex);
+  [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T].forEach(w => gl.texParameteri(gl.TEXTURE_2D, w, gl.CLAMP_TO_EDGE));
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+
+  const off = document.createElement('canvas'), cx = off.getContext('2d');
+  let W = 0, Hh = 0, dpr = 1, box = null;
+  function paint() { // draw the page behind the bubbles: night, a warm glow, and the headline
+    const r = hero.getBoundingClientRect(); dpr = Math.min(devicePixelRatio || 1, 1.75);
+    W = canvas.width = off.width = Math.round(r.width * dpr); Hh = canvas.height = off.height = Math.round(r.height * dpr);
+    gl.viewport(0, 0, W, Hh);
+    cx.setTransform(1, 0, 0, 1, 0, 0);
+    cx.fillStyle = '#08090b'; cx.fillRect(0, 0, W, Hh);
+    const tb = title.getBoundingClientRect(); box = { x: (tb.left - r.left) * dpr, y: (tb.top - r.top) * dpr, w: tb.width * dpr, h: tb.height * dpr };
+    const g = cx.createRadialGradient(box.x + box.w / 2, box.y + box.h * .62, 0, box.x + box.w / 2, box.y + box.h * .62, box.w * .55);
+    g.addColorStop(0, 'rgba(255,122,61,.28)'); g.addColorStop(.5, 'rgba(255,90,40,.08)'); g.addColorStop(1, 'rgba(255,90,40,0)');
+    cx.fillStyle = g; cx.fillRect(0, 0, W, Hh);
+    const cs = getComputedStyle(title), fs = parseFloat(cs.fontSize) * dpr;
+    cx.font = `600 ${fs}px Geist, system-ui, sans-serif`;
+    if ('letterSpacing' in cx) cx.letterSpacing = (-0.055 * fs) + 'px';
+    cx.textAlign = 'center'; cx.textBaseline = 'alphabetic';
+    title.querySelectorAll('span').forEach((s, i) => {
+      const sb = s.getBoundingClientRect(), x = (sb.left - r.left + sb.width / 2) * dpr, mt = cx.measureText(s.textContent);
+      const fa = mt.fontBoundingBoxAscent || fs * .9, fd = mt.fontBoundingBoxDescent || fs * .22;
+      const y = (sb.top - r.top) * dpr + (sb.height * dpr - fa - fd) / 2 + fa;
+      if (i === 0) cx.fillStyle = '#f4f3f0';
+      else { const lg = cx.createLinearGradient(x - box.w / 2, 0, x + box.w / 2, 0); lg.addColorStop(0, '#ffd2a6'); lg.addColorStop(.4, '#ff8f5a'); lg.addColorStop(1, '#ff5e3a'); cx.fillStyle = lg; }
+      cx.fillText(s.textContent, x, y);
+    });
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, off);
+    gl.uniform2f(uR, W, Hh);
+  }
+
+  // bubbles: [x, y] across the headline (0..1), size (of headline height), speed, phase
+  const seeds = [[.1, .22, .27, .7, 0], [.34, .8, .2, 1.1, 1.3], [.56, .1, .3, .6, 2.1], [.82, .78, .25, .9, 3.7], [.95, .15, .16, 1.3, 4.4], [.22, .5, .1, 1.6, 5.2], [.68, .55, .12, 1.4, .6], [.45, .45, .07, 1.9, 2.8]];
+  const mouse = { x: -1e4, y: -1e4, tx: -1e4, ty: -1e4, r: 0, tr: 0 };
+  hero.addEventListener('pointermove', e => { const r = hero.getBoundingClientRect(); mouse.tx = (e.clientX - r.left) * dpr; mouse.ty = (e.clientY - r.top) * dpr; mouse.tr = 1; if (mouse.x < -1e3) { mouse.x = mouse.tx; mouse.y = mouse.ty; } }, { passive: true });
+  hero.addEventListener('pointerleave', () => { mouse.tr = 0; });
+
+  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const arr = new Float32Array(36);
+  function frame(ms) {
+    const t = still ? 4 : ms / 1000;
+    const bh = box.h, mob = W / dpr < 700;
+    seeds.forEach((s, i) => {
+      const k = i * 4, wob = 1 + .05 * Math.sin(t * 1.7 + s[4] * 2);
+      arr[k] = box.x + box.w * (s[0] + .06 * Math.sin(t * .23 * s[3] + s[4]));
+      arr[k + 1] = box.y + bh * (s[1] + .22 * Math.cos(t * .31 * s[3] + s[4] * 1.7));
+      arr[k + 2] = mob && i > 4 ? 1 : bh * s[2] * (mob ? 1.2 : 1) * wob;
+      if (mob && i > 4) arr[k] = -1e4;
+    });
+    mouse.x += (mouse.tx - mouse.x) * .12; mouse.y += (mouse.ty - mouse.y) * .12; mouse.r += (mouse.tr - mouse.r) * .08;
+    arr[32] = mouse.x; arr[33] = mouse.y; arr[34] = Math.max(1, bh * .17 * mouse.r);
+    gl.uniform4fv(uB, arr); gl.uniform1f(uK, bh * .09); gl.uniform1f(uT, t);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+  }
+
+  let visible = true, raf = 0;
+  const loop = ms => { frame(ms); raf = visible && !still ? requestAnimationFrame(loop) : 0; };
+  const start = () => { if (!raf) raf = requestAnimationFrame(loop); };
+  new IntersectionObserver(es => { visible = es[0].isIntersecting && !document.hidden; if (visible) start(); }).observe(hero);
+  document.addEventListener('visibilitychange', () => { visible = !document.hidden; if (visible) start(); });
+  let rt; addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { paint(); frame(performance.now()); }, 120); });
+  paint(); frame(performance.now()); start();
+})();
 </script>
 </body>
 </html>
