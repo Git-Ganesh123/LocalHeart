@@ -79,6 +79,8 @@ main { flex: 1; min-width: 0; position: relative; display: flex; flex-direction:
 .ghost:hover { background: var(--raised); color: var(--text); }
 .link { color: var(--muted); font-size: 13px; }
 .link:hover { color: var(--text); }
+.maker-reset { align-self: flex-start; color: var(--glow); font-size: 12.5px; margin-top: -4px; }
+.maker-reset:hover { color: var(--text); }
 
 /* ---------- motion ---------- */
 @keyframes rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }

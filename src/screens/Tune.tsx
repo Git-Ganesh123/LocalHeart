@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { api, errorText, type Tune as TuneT } from '../api';
+import { useEffect, useState } from 'react';
+import { api, errorText, type Params, type Tune as TuneT } from '../api';
 import { IconClose, IconChevron } from '../components/Icons';
 import { useApp } from '../store';
 
@@ -34,11 +34,12 @@ const SLIDERS: { key: 'creativity' | 'length' | 'memory'; label: string; ends: [
 const ECO: ['auto' | 'on' | 'off', string][] = [['auto', 'Auto'], ['on', 'Always'], ['off', 'Off']];
 const ECO_SAY = { auto: 'On battery or when hot', on: 'Always on', off: 'Off' };
 
-type P = 'temperature' | 'topP' | 'minP' | 'maxTokens' | 'ctx';
+type P = 'temperature' | 'topP' | 'topK' | 'minP' | 'maxTokens' | 'ctx';
 const REAL: Record<'creativity' | 'length' | 'memory', [P, string, string][]> = {
   creativity: [
     ['temperature', 'temperature', 'how adventurous each word pick is'],
     ['topP', 'top_p', 'shortlist keeps this share of likely words'],
+    ['topK', 'top_k', 'and at most this many words'],
     ['minP', 'min_p', 'drops words far less likely than the favourite'],
   ],
   length: [['maxTokens', 'max_tokens', 'longest answer, in tokens (about ¾ word each)']],
@@ -70,8 +71,19 @@ export function Tune() {
   const [pin, setPin] = useState('');
   const [age, setAge] = useState(settings?.familyAge ?? '10to12');
   const [pinError, setPinError] = useState('');
+  const [brain, setBrain] = useState<Params | null>(null);
+  const tune = settings?.tune;
+  // The real numbers for the brain in use: its makers' settings, when known.
+  useEffect(() => {
+    let live = true;
+    if (!tune) return;
+    api.brainParams(activeId, tune).then((p) => live && setBrain(p)).catch(() => live && setBrain(null));
+    return () => { live = false; };
+  }, [activeId, tune]);
   if (!settings) return null;
   const t = settings.tune;
+  const params = brain ?? settings.params;
+  const realName = models.find((m) => m.id === activeId)?.real;
   const fam = settings.family;
   const name = models.find((m) => m.id === activeId)?.name ?? 'your AI';
 
@@ -116,12 +128,17 @@ export function Tune() {
       {!fam &&
         SLIDERS.map((s) => (
           <div className="field" key={s.key}>
-            <div className="row"><label htmlFor={`s-${s.key}`}>{s.label}</label><span className="val">{s.words[t[s.key]]}</span></div>
+            <div className="row"><label htmlFor={`s-${s.key}`}>{s.label}</label><span className="val">{s.key === 'creativity' && params.tuned ? 'Maker’s pick' : s.words[t[s.key]]}</span></div>
             <input id={`s-${s.key}`} type="range" min={0} max={4} step={1} value={t[s.key]}
               onChange={(e) => saveTune({ ...t, [s.key]: Number(e.target.value) })} />
             <div className="row hint"><span style={{ fontWeight: 400 }}>{s.ends[0]}</span><span>{s.ends[1]}</span></div>
-            <p className="hint" style={{ color: 'var(--soft)' }}>{s.say[t[s.key]]}</p>
-            {real && <Real rows={REAL[s.key]} params={settings.params as unknown as Record<P, number>} />}
+            <p className="hint" style={{ color: 'var(--soft)' }}>
+              {s.key === 'creativity' && params.tuned ? `Set the way ${params.maker} recommends for ${realName ?? name}.` : s.say[t[s.key]]}
+            </p>
+            {s.key === 'creativity' && params.maker && !params.tuned && (
+              <button className="link maker-reset" onClick={() => saveTune({ ...t, creativity: 2 })}>Use {params.maker}’s pick</button>
+            )}
+            {real && <Real rows={REAL[s.key]} params={params as unknown as Record<P, number>} />}
           </div>
         ))}
 
@@ -203,12 +220,13 @@ export function Tune() {
           {adv && (
             <>
               <div className="adv rise">
-                <div><span>temperature</span>{settings.params.temperature}</div>
-                <div><span>top_p</span>{settings.params.topP}</div>
-                <div><span>min_p</span>{settings.params.minP}</div>
-                <div><span>max_tokens</span>{settings.params.maxTokens}</div>
-                <div><span>ctx</span>{settings.params.ctx}</div>
-                <div><span>repeat_penalty</span>{settings.params.repeatPenalty}</div>
+                <div><span>temperature</span>{params.temperature}</div>
+                <div><span>top_p</span>{params.topP}</div>
+                <div><span>top_k</span>{params.topK}</div>
+                <div><span>min_p</span>{params.minP}</div>
+                <div><span>max_tokens</span>{params.maxTokens}</div>
+                <div><span>ctx</span>{params.ctx}</div>
+                <div><span>repeat_penalty</span>{params.repeatPenalty}</div>
               </div>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
                 <button className="ghost" onClick={async () => { await navigator.clipboard.writeText(await api.diagnostics()); say('Copied. Paste it into your bug report.'); }}>Copy diagnostics</button>

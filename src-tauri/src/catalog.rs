@@ -51,6 +51,26 @@ pub struct Model {
     pub gated: bool,
     #[serde(default)]
     pub curated: bool,
+    /// The settings its makers recommend, from the model card.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub best: Option<Best>,
+}
+
+/// Sampling settings a model's makers recommend in its model card or
+/// generation_config.json. Anything left out keeps LocalHeart's own default.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct Best {
+    pub temperature: f32,
+    pub top_p: f32,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub top_k: Option<u32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub min_p: Option<f32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub repeat_penalty: Option<f32>,
+    /// Who recommends them, e.g. "Qwen".
+    pub by: String,
 }
 
 #[derive(Deserialize)]
@@ -80,6 +100,41 @@ pub fn bundled() -> Vec<Model> {
         m.curated = true;
     }
     c.models
+}
+
+/// Brains found by search get the settings of the catalogue brain from the
+/// same family. Checked in order, so specific names come first.
+const FAMILIES: &[(&str, &str)] = &[
+    ("qwen3", "nova"),
+    ("qwen2.5", "byte"),
+    ("gemma-3", "pip"),
+    ("llama-3", "harbor"),
+    ("llama3", "harbor"),
+    ("smollm3", "hop"),
+    ("smollm2", "seed"),
+    ("gpt-oss", "orbit"),
+    ("mistral-small-3.2", "vista"),
+];
+
+/// The makers' settings for a brain. Only ever read from the bundled
+/// catalogue, never from a download, search result or shared link.
+pub fn best_for(catalog_id: Option<&str>, repo: &str) -> Option<Best> {
+    static BEST: OnceLock<HashMap<String, Best>> = OnceLock::new();
+    let all = BEST.get_or_init(|| {
+        bundled()
+            .into_iter()
+            .filter_map(|m| m.best.map(|b| (m.id, b)))
+            .collect()
+    });
+    if let Some(id) = catalog_id {
+        return all.get(id).cloned();
+    }
+    // "bartowski/Qwen_Qwen3-4B-GGUF" -> "bartowski/qwen-qwen3-4b-gguf"
+    let name = repo.to_lowercase().replace(['_', ' '], "-");
+    FAMILIES
+        .iter()
+        .find(|(key, _)| name.contains(key))
+        .and_then(|(_, id)| all.get(*id).cloned())
 }
 
 /// Estimated memory a model needs, in GB: file + chat memory + overhead.
@@ -125,7 +180,10 @@ pub fn safe_ctx(size: u64, params: f64, wanted: u32, hw: &Hardware) -> u32 {
 
 /// The part of the file read for each word, in GB (smaller for mixture-of-experts models).
 pub fn read_gb(m: &Model, size: u64) -> f64 {
-    let share = m.active_params.map(|a| (a / m.params).clamp(0.05, 1.0)).unwrap_or(1.0);
+    let share = m
+        .active_params
+        .map(|a| (a / m.params).clamp(0.05, 1.0))
+        .unwrap_or(1.0);
     size as f64 / 1e9 * share
 }
 
@@ -161,7 +219,9 @@ pub fn offers(models: Vec<Model>, hw: &Hardware, ctx: u32) -> Vec<Offer> {
     let mut out: Vec<Offer> = models
         .into_iter()
         .filter(|m| !m.files.is_empty())
-        .map(|m| {
+        .map(|mut m| {
+            // Only the bundled catalogue decides a brain's best settings.
+            m.best = best_for(m.curated.then_some(m.id.as_str()), &m.repo);
             let (pick, fit) = pick(&m, hw, ctx);
             let need = need_gb(pick.size, m.params, FIT_CTX);
             Offer {
@@ -405,6 +465,7 @@ fn to_model(h: HfHit, files: Vec<HfFile>) -> Option<Model> {
         files: opts,
         gated,
         curated: false,
+        best: None,
     })
 }
 
@@ -576,7 +637,12 @@ mod tests {
         let rec = offers.iter().find(|o| o.recommended).expect("a pick");
         assert!(rec.model.params <= 1.0, "{}", rec.model.name);
         for o in offers.iter().filter(|o| o.fit != "big") {
-            assert!(o.need_gb <= h.budget_gb, "{} needs {}", o.model.name, o.need_gb);
+            assert!(
+                o.need_gb <= h.budget_gb,
+                "{} needs {}",
+                o.model.name,
+                o.need_gb
+            );
         }
     }
 
@@ -590,7 +656,12 @@ mod tests {
         assert_eq!(h.backend, "cpu");
         let offers = offers(bundled(), &h, 4096);
         let rec = offers.iter().find(|o| o.recommended).expect("a pick");
-        assert!(rec.words_per_sec >= 8.0, "{} {}", rec.model.name, rec.words_per_sec);
+        assert!(
+            rec.words_per_sec >= 8.0,
+            "{} {}",
+            rec.model.name,
+            rec.words_per_sec
+        );
         assert!(rec.pick.size < 2_600_000_000, "{}", rec.model.name);
         assert!(!crate::hardware::safe_by_default(&mac(16.0, "Apple M2")));
     }
@@ -608,5 +679,50 @@ mod tests {
             "Llama 3.2 1B"
         );
         assert_eq!(friendly("x/Llama-3.2-1B-Q8_0-GGUF"), "Llama 3.2 1B");
+    }
+
+    #[test]
+    fn makers_settings_are_sane() {
+        let all = bundled();
+        let with: Vec<_> = all.iter().filter(|m| m.best.is_some()).collect();
+        assert!(with.len() >= 20, "most brains have their makers' settings");
+        for m in with {
+            let b = m.best.as_ref().unwrap();
+            assert!((0.0..=1.5).contains(&b.temperature), "{}", m.id);
+            assert!(b.top_p > 0.0 && b.top_p <= 1.0, "{}", m.id);
+            assert!(b.top_k.map_or(true, |k| (1..=100).contains(&k)), "{}", m.id);
+            assert!(
+                b.min_p.map_or(true, |p| (0.0..=0.2).contains(&p)),
+                "{}",
+                m.id
+            );
+            assert!(!b.by.is_empty(), "{}", m.id);
+        }
+    }
+
+    #[test]
+    fn searched_brains_borrow_their_familys_settings() {
+        let best = |repo| best_for(None, repo).map(|b| b.by);
+        assert_eq!(
+            best("bartowski/Qwen_Qwen3-4B-GGUF").as_deref(),
+            Some("Qwen")
+        );
+        assert_eq!(
+            best("unsloth/gemma-3-27b-it-GGUF").as_deref(),
+            Some("Google")
+        );
+        assert_eq!(
+            best("lmstudio-community/Meta-Llama-3.1-8B-Instruct-GGUF").as_deref(),
+            Some("Meta")
+        );
+        assert_eq!(best("library/llama3.2").as_deref(), Some("Meta"));
+        assert_eq!(best("TheBloke/phi-2-GGUF"), None);
+        // A catalogue brain uses its own entry, even with an odd repo name.
+        assert_eq!(best_for(Some("vista"), "x/y").unwrap().temperature, 0.15);
+        assert_eq!(best_for(Some("quill"), "x/qwen3"), None);
+        // Offers carry it, for search results too.
+        let h = hw(16.0);
+        let o = offers(vec![by_id("nova")], &h, 4096);
+        assert_eq!(o[0].model.best.as_ref().unwrap().top_k, Some(20));
     }
 }

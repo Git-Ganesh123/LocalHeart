@@ -56,7 +56,8 @@ impl AppState {
         let setting: Option<bool> = db::get(&self.db(), "safe");
         let hw = {
             let mut hw = self.hw.lock().unwrap();
-            hw.get_or_insert_with(|| hardware::probe(&self.data)).clone()
+            hw.get_or_insert_with(|| hardware::probe(&self.data))
+                .clone()
         };
         self.with_safe(hw, setting)
     }
@@ -251,7 +252,8 @@ fn open_share_file(state: State<'_, AppState>, path: String) -> Res<Preview> {
     if std::fs::metadata(&path).map(|m| m.len()).unwrap_or(0) > 64_000 {
         return Err("That file is too big to be a shared brain.".into());
     }
-    let text = std::fs::read_to_string(&path).map_err(|_| "Couldn't open that file.".to_string())?;
+    let text =
+        std::fs::read_to_string(&path).map_err(|_| "Couldn't open that file.".to_string())?;
     open_share(state, text)
 }
 
@@ -404,16 +406,28 @@ async fn get_vitals(state: State<'_, AppState>) -> Res<vitals::Vitals> {
     let pid = state.engine_pid.load(Ordering::Relaxed);
     let (on_battery, battery, hot) = state.power();
     let eco = state.eco();
-    let mut v = tauri::async_runtime::spawn_blocking(move || {
-        vitals::read(pid, hardware::pressure())
-    })
-    .await
-    .map_err(err)?;
+    let mut v =
+        tauri::async_runtime::spawn_blocking(move || vitals::read(pid, hardware::pressure()))
+            .await
+            .map_err(err)?;
     v.on_battery = on_battery;
     v.battery = battery;
     v.hot = hot;
     v.eco = eco;
     Ok(v)
+}
+
+/// The real engine numbers for one brain and these settings (the ones on
+/// screen, which may not be saved yet), with its makers' settings if known.
+#[tauri::command]
+fn brain_params(
+    state: State<'_, AppState>,
+    model_id: Option<String>,
+    tune: Tune,
+) -> settings::Params {
+    let model = model_id.and_then(|id| db::model(&state.db(), &id));
+    let best = model.and_then(|m| catalog::best_for(m.catalog_id.as_deref(), &m.repo));
+    tune.params_for(best.as_ref())
 }
 
 #[tauri::command]
@@ -723,6 +737,7 @@ pub fn run() {
             get_messages,
             delete_conversation,
             get_settings,
+            brain_params,
             set_tune,
             set_offline,
             set_onboarded,
