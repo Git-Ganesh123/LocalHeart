@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { api, errorText, type Params, type Tune as TuneT } from '../api';
+import { api, type Params, type Tune as TuneT } from '../api';
 import { IconClose, IconChevron } from '../components/Icons';
 import { useApp } from '../store';
 
@@ -31,8 +31,6 @@ const SLIDERS: { key: 'creativity' | 'length' | 'memory'; label: string; ends: [
   },
 ];
 
-const ECO: ['auto' | 'on' | 'off', string][] = [['auto', 'Auto'], ['on', 'Always'], ['off', 'Off']];
-const ECO_SAY = { auto: 'On battery or when hot', on: 'Always on', off: 'Off' };
 
 type P = 'temperature' | 'topP' | 'topK' | 'minP' | 'maxTokens' | 'ctx';
 const REAL: Record<'creativity' | 'length' | 'memory', [P, string, string][]> = {
@@ -60,17 +58,11 @@ function Real({ rows, params }: { rows: [P, string, string][]; params: Record<P,
   );
 }
 
-const AGES = [['under10', 'Under 10'], ['10to12', '10 to 12'], ['13to15', '13 to 15']];
 
 export function Tune() {
-  const { settings, models, activeId, saveTune, refresh, say, hardware } = useApp();
+  const { settings, models, activeId, saveTune, openSettings } = useApp();
   const [adv, setAdv] = useState(false);
-  const [upd, setUpd] = useState('');
   const [real, setReal] = useState(() => localStorage.getItem('showReal') === '1');
-  const [pinFor, setPinFor] = useState<null | 'on' | 'off'>(null);
-  const [pin, setPin] = useState('');
-  const [age, setAge] = useState(settings?.familyAge ?? '10to12');
-  const [pinError, setPinError] = useState('');
   const [brain, setBrain] = useState<Params | null>(null);
   const tune = settings?.tune;
   // The real numbers for the brain in use: its makers' settings, when known.
@@ -86,20 +78,6 @@ export function Tune() {
   const realName = models.find((m) => m.id === activeId)?.real;
   const fam = settings.family;
   const name = models.find((m) => m.id === activeId)?.name ?? 'your AI';
-
-  const submitPin = async () => {
-    try {
-      if (pinFor === 'on') await api.familyOn(pin, age);
-      else await api.familyOff(pin);
-      say(pinFor === 'on' ? 'Family mode is on.' : 'Family mode is off.');
-      setPinFor(null);
-      setPin('');
-      setPinError('');
-      await refresh();
-    } catch (e) {
-      setPinError(errorText(e));
-    }
-  };
 
   return (
     <aside className="drawer scroll" aria-label="Tune">
@@ -142,75 +120,6 @@ export function Tune() {
           </div>
         ))}
 
-
-      <div className="field">
-        <div className="row"><span style={{ fontWeight: 600 }}>Eco</span><span className="val">{ECO_SAY[settings.eco]}</span></div>
-        <div className="chips" role="group" aria-label="Eco">
-          {ECO.map(([id, label]) => (
-            <button key={id} className={`chip ${settings.eco === id ? 'on' : ''}`} aria-pressed={settings.eco === id}
-              onClick={async () => { await api.setEco(id); await refresh(); }}>{label}</button>
-          ))}
-        </div>
-        <p className="hint" style={{ color: 'var(--soft)' }}>Half the processor and shorter answers. Cooler, quieter, longer battery.</p>
-      </div>
-
-      <div className="field">
-        <div className="row"><span style={{ fontWeight: 600 }}>Safe mode</span><span className="val">{hardware?.safe ? 'On' : 'Off'}{settings.safe === 'auto' ? ' · auto' : ''}</span></div>
-        <div className="chips" role="group" aria-label="Safe mode">
-          {ECO.map(([id, label]) => (
-            <button key={id} className={`chip ${settings.safe === id ? 'on' : ''}`} aria-pressed={settings.safe === id}
-              onClick={async () => {
-                await api.setSafe(id);
-                useApp.setState({ hardware: await api.hardware() });
-                await refresh();
-              }}>{label === 'Always' ? 'On' : label}</button>
-          ))}
-        </div>
-        <p className="hint" style={{ color: 'var(--soft)' }}>Keeps the AI off the graphics chip. A little slower, much steadier. Auto turns it on for 8 GB Macs.</p>
-      </div>
-
-      <button className={`switch-row ${fam ? 'on' : ''}`} role="switch" aria-checked={fam}
-        onClick={() => { setPinFor(pinFor ? null : fam ? 'off' : 'on'); setPinError(''); setPin(''); }}>
-        <span><b>Family mode</b><small>Kid-safe answers, locked with a PIN</small></span>
-        <span className="track"><i /></span>
-      </button>
-
-      {pinFor && (
-        <div className="pin rise">
-          <label htmlFor="pin" style={{ fontSize: 14, fontWeight: 600 }}>
-            {pinFor === 'off' ? 'Parent PIN to turn off' : settings.hasPin ? 'Parent PIN' : 'Choose a parent PIN (4 to 6 numbers)'}
-          </label>
-          <input id="pin" type="password" inputMode="numeric" autoFocus maxLength={6} value={pin}
-            onChange={(e) => setPin(e.target.value.replace(/\D/g, ''))} onKeyDown={(e) => e.key === 'Enter' && submitPin()} />
-          {pinFor === 'on' && (
-            <div className="chips" role="group" aria-label="Age">
-              {AGES.map(([id, label]) => (
-                <button key={id} className={`chip ${age === id ? 'on' : ''}`} onClick={() => setAge(id)}>{label}</button>
-              ))}
-            </div>
-          )}
-          {pinError && <p className="error" role="alert">{pinError}</p>}
-          <button className="btn" style={{ height: 44 }} disabled={pin.length < 4} onClick={submitPin}>
-            {pinFor === 'on' ? 'Turn on' : 'Turn off'}
-          </button>
-          {pinFor === 'on' && <p className="hint muted" style={{ fontSize: 12 }}>No filter is perfect. Stay nearby for young children.</p>}
-        </div>
-      )}
-
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 13 }}>
-        <span className="mono" style={{ fontSize: 11.5, color: 'var(--faint)' }}>LocalHeart {settings.version}</span>
-        <button className="link" style={{ fontSize: 13 }} onClick={() => {
-          setUpd('Checking…');
-          const got = (e: Event) => {
-            const v = (e as CustomEvent<string>).detail;
-            setUpd(v === 'error' ? 'Couldn’t check. Are you online?' : v ? `Version ${v} is ready. Use the pill at the top.` : 'You have the latest version.');
-          };
-          window.addEventListener('lh-checked', got, { once: true });
-          window.dispatchEvent(new Event('lh-check'));
-        }}>Check for updates</button>
-      </div>
-      {upd && <p className="hint" role="status" style={{ color: 'var(--soft)', marginTop: -12 }}>{upd}</p>}
-
       {!fam && (
         <div className="field" style={{ paddingTop: 8, borderTop: '1px solid var(--line)' }}>
           <button className="row link" style={{ height: 40, alignItems: 'center' }} aria-expanded={adv} onClick={() => setAdv(!adv)}>
@@ -218,29 +127,22 @@ export function Tune() {
             <span style={{ transform: `rotate(${adv ? 180 : 0}deg)`, transition: 'transform .25s' }}><IconChevron /></span>
           </button>
           {adv && (
-            <>
-              <div className="adv rise">
-                <div><span>temperature</span>{params.temperature}</div>
-                <div><span>top_p</span>{params.topP}</div>
-                <div><span>top_k</span>{params.topK}</div>
-                <div><span>min_p</span>{params.minP}</div>
-                <div><span>max_tokens</span>{params.maxTokens}</div>
-                <div><span>ctx</span>{params.ctx}</div>
-                <div><span>repeat_penalty</span>{params.repeatPenalty}</div>
-              </div>
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-                <button className="ghost" onClick={async () => { await navigator.clipboard.writeText(await api.diagnostics()); say('Copied. Paste it into your bug report.'); }}>Copy diagnostics</button>
-                <button className="ghost" onClick={async () => {
-                  if (!confirm('Delete all chats, brains and settings? This cannot be undone.')) return;
-                  await api.clearAll();
-                  location.reload();
-                }}>Clear all data</button>
-              </div>
-              <p className="mono" style={{ fontSize: 11, color: 'var(--faint)' }}>LocalHeart {settings.version} · MIT · by Ganesh</p>
-            </>
+            <div className="adv rise">
+              <div><span>temperature</span>{params.temperature}</div>
+              <div><span>top_p</span>{params.topP}</div>
+              <div><span>top_k</span>{params.topK}</div>
+              <div><span>min_p</span>{params.minP}</div>
+              <div><span>max_tokens</span>{params.maxTokens}</div>
+              <div><span>ctx</span>{params.ctx}</div>
+              <div><span>repeat_penalty</span>{params.repeatPenalty}</div>
+            </div>
           )}
         </div>
       )}
+
+      <button className="link tune-more" onClick={() => openSettings()}>
+        {fam ? 'Family mode is on · Settings' : 'Eco, safe mode and family mode are in Settings'}
+      </button>
     </aside>
   );
 }

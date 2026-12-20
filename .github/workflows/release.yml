@@ -37,6 +37,17 @@ jobs:
       - if: matrix.platform == 'ubuntu-22.04'
         run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf
       - run: npm ci
+      # Release notes come from CHANGELOG.md, the same file the app shows in
+      # Settings > What's new. Stops here if this version has none.
+      - name: Release notes
+        id: notes
+        shell: bash
+        run: |
+          {
+            echo 'body<<LOCALHEART_NOTES'
+            node scripts/release-notes.mjs
+            echo 'LOCALHEART_NOTES'
+          } >> "$GITHUB_OUTPUT"
       # Signed in-app updates, once the two secrets exist (see scripts/update-keys.sh).
       - name: Turn on in-app updates
         shell: bash
@@ -58,7 +69,7 @@ jobs:
         with:
           tagName: v__VERSION__
           releaseName: LocalHeart v__VERSION__
-          releaseBody: "Download the file for your computer below. First time opening it? See https://git-ganesh123.github.io/LocalHeart/#first-open"
+          releaseBody: ${{ steps.notes.outputs.body }}
           releaseDraft: false
           # Without the key, still release, just without in-app update files.
           args: ${{ matrix.args }} --config src-tauri/updater.conf.json

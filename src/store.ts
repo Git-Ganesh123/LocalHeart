@@ -4,7 +4,8 @@ import {
   type Conversation, type Hardware, type LocalModel, type Offer, type Progress, type Settings, type Tune,
 } from './api';
 
-export type Screen = 'welcome' | 'scan' | 'pick' | 'download' | 'chat' | 'learn';
+export type Screen = 'welcome' | 'scan' | 'pick' | 'download' | 'chat' | 'learn' | 'settings';
+export type SettingsTab = 'general' | 'new';
 
 export interface Turn {
   role: 'user' | 'assistant';
@@ -31,11 +32,15 @@ interface State {
   error: string | null;
   panel: null | 'tune' | 'history' | 'teach';
   toast: string | null;
+  settingsTab: SettingsTab;
+  /** A sheet opened from the menu, over any screen. */
+  sheet: null | 'import';
 
   go: (s: Screen) => void;
   boot: () => Promise<void>;
   refresh: () => Promise<void>;
   say: (t: string) => void;
+  openSettings: (tab?: SettingsTab) => void;
   getModel: (o: Offer, accepted: boolean) => Promise<void>;
   useModel: (id: string) => void;
   send: (text: string, retry?: boolean) => Promise<void>;
@@ -62,6 +67,8 @@ export const useApp = create<State>((set, get) => ({
   error: null,
   panel: null,
   toast: null,
+  settingsTab: 'general',
+  sheet: null,
 
   go: (screen) => set({ screen, error: null, panel: null }),
 
@@ -69,6 +76,8 @@ export const useApp = create<State>((set, get) => ({
     set({ toast });
     setTimeout(() => get().toast === toast && set({ toast: null }), Math.max(3200, toast.length * 70));
   },
+
+  openSettings: (settingsTab = 'general') => set({ screen: 'settings', settingsTab, panel: null, error: null }),
 
   boot: async () => {
     await get().refresh();

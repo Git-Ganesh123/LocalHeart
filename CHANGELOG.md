@@ -1,0 +1,60 @@
+# What's new
+
+<!--
+One file for every release. The app's Settings > What's new and the
+GitHub release notes are both made from it.
+
+To release a new version:
+1. Add a section at the top: "## <version> · <YYYY-MM-DD>".
+2. Write a few short lines. Lead with "**Name.**" for anything new.
+3. Bump the version (package.json, src-tauri/Cargo.toml, src-tauri/tauri.conf.json).
+`npm run notes:check` (also run by CI and Release) fails if a step is missing.
+-->
+
+## 0.1.9 · 2026-12-21
+
+- **Settings.** One calm place for privacy, your computer, storage and updates.
+- **What's new.** Every update now says what changed. You're reading it.
+- **File menu.** New chat, open a shared brain, save a chat as a file.
+- Tune is simpler: only how your AI answers.
+
+## 0.1.8 · 2026-12-20
+
+- **Best settings per brain.** Each brain starts with the settings its makers recommend.
+- Tune shows whose pick is in use, with one tap back to it.
+- Subtle glass touches across the app.
+
+## 0.1.7 · 2026-12-16
+
+- **Brain vs brain.** Ask two brains the same thing. Pick the better answer.
+- **Share a brain.** Send a link or a small file. Nothing personal goes with it.
+- **25 brains**, with a rescue pick for older laptops.
+- **Heart health.** See how hard the AI is working your computer.
+- **Eco mode.** Cooler and quieter, on its own when on battery.
+- **Safe mode.** Keeps the AI off the graphics chip on 8 GB Macs.
+- Show what's changing: the real numbers behind each slider.
+
+## 0.1.5 · 2026-12-16
+
+- **Teach it about you.** A note, memories and your own files, used in every answer. All stays on your computer.
+
+## 0.1.4 · 2026-12-16
+
+- **Understand these models.** A short animated walkthrough.
+- In-app updates now work on Mac too.
+
+## 0.1.3 · 2026-12-16
+
+- **Never freezes your computer.** Safer fits, memory caps and a guard that pauses the AI when memory runs low.
+- **One-click updates.** Update from inside the app.
+
+## 0.1.2 · 2026-12-16
+
+- The AI engine now installs reliably on Mac.
+- A chat never dead-ends: clear next steps when something goes wrong.
+- Guided first open on Mac.
+
+## 0.1.1 · 2026-12-16
+
+- **First release.** Pick a brain that fits your computer, download it, chat.
+- One-click downloads for Mac, Windows and Linux.
