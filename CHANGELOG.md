@@ -1,5 +1,7 @@
 # What's new
 
+Every LocalHeart release, newest first. The app shows the same notes in **Settings → What's new**.
+
 <!--
 One file for every release. The app's Settings > What's new and the
 GitHub release notes are both made from it.

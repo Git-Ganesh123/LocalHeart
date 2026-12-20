@@ -1,92 +1,126 @@
-<a href="https://git-ganesh123.github.io/LocalHeart/"><img src="docs/og.png" alt="LocalHeart: your own AI, on your computer" width="100%"></a>
-
-<p align="center">
-<b>Your own AI. On your computer.</b><br>
-<sub>Private · Free · Works offline</sub>
-</p>
-
-<p align="center">
-<a href="https://github.com/Git-Ganesh123/localheart/releases/latest/download/LocalHeart-Mac-AppleChip.dmg"><img src="https://img.shields.io/badge/Mac-Apple_chip-FF7A3D?style=for-the-badge&logo=apple&logoColor=white" alt="Download for Mac (Apple chip)"></a>
-<a href="https://github.com/Git-Ganesh123/localheart/releases/latest/download/LocalHeart-Mac-Intel.dmg"><img src="https://img.shields.io/badge/Mac-Intel-1B1D22?style=for-the-badge&logo=apple&logoColor=white" alt="Download for Mac (Intel)"></a>
-<a href="https://github.com/Git-Ganesh123/localheart/releases/latest/download/LocalHeart-Windows.exe"><img src="https://img.shields.io/badge/Windows-1B1D22?style=for-the-badge&logo=windows&logoColor=white" alt="Download for Windows"></a>
-<a href="https://github.com/Git-Ganesh123/localheart/releases/latest/download/LocalHeart-Linux.AppImage"><img src="https://img.shields.io/badge/Linux-1B1D22?style=for-the-badge&logo=linux&logoColor=white" alt="Download for Linux"></a>
-<br>
-<sub>Free · about 5 MB · nothing else to install · <a href="https://git-ganesh123.github.io/LocalHeart/#first-open">first-time opening help</a></sub>
-</p>
-
-<br>
-
-Pick an AI, download it in one click and chat with it on your own computer.<br>
-No account. No cloud. No cost per message.
-
-<br>
-
-<table>
-<tr><td nowrap><b>Picks that fit</b></td><td>It checks your computer and shows which AIs run great on it.</td></tr>
-<tr><td nowrap><b>One search</b></td><td>A curated list plus all of Hugging Face, with the Ollama library built in.</td></tr>
-<tr><td nowrap><b>Plain settings</b></td><td>Imagination, Answer length, Memory. The real numbers sit behind Advanced.</td></tr>
-<tr><td nowrap><b>Nothing leaves</b></td><td>Chats live in one local file. The app only talks to Hugging Face, the Ollama library and GitHub, and Offline mode turns even that off.</td></tr>
-<tr><td nowrap><b>Family mode</b></td><td>PIN-locked, kid-safe prompt, word checks, approved brains only.</td></tr>
-</table>
+<a href="https://git-ganesh123.github.io/LocalHeart/"><img src=".github/assets/hero.png" alt="LocalHeart. Your own AI. On your computer. Free, private, offline." width="100%"></a>
 
 <br>
 
 <p align="center">
-<img src="docs/screenshots/welcome.png" width="49%" alt="LocalHeart welcome screen">
-<img src="docs/screenshots/download.png" width="49%" alt="A brain downloading">
-<img src="docs/screenshots/chat.png" width="49%" alt="Chatting">
-<img src="docs/screenshots/tune.png" width="49%" alt="Tune settings">
+<a href="https://github.com/Git-Ganesh123/localheart/releases/latest/download/LocalHeart-Mac-AppleChip.dmg"><img src=".github/assets/dl-mac-apple.png" height="77" alt="Download for Mac (Apple chip)"></a>
+<a href="https://github.com/Git-Ganesh123/localheart/releases/latest/download/LocalHeart-Mac-Intel.dmg"><img src=".github/assets/dl-mac-intel.png" height="77" alt="Download for Mac (Intel)"></a>
+<a href="https://github.com/Git-Ganesh123/localheart/releases/latest/download/LocalHeart-Windows.exe"><img src=".github/assets/dl-windows.png" height="77" alt="Download for Windows"></a>
+<a href="https://github.com/Git-Ganesh123/localheart/releases/latest/download/LocalHeart-Linux.AppImage"><img src=".github/assets/dl-linux.png" height="77" alt="Download for Linux"></a>
 </p>
 
+<p align="center">
+<sub>Free &nbsp;·&nbsp; about 5 MB &nbsp;·&nbsp; nothing else to install &nbsp;·&nbsp; <a href="https://github.com/Git-Ganesh123/localheart/releases/latest">all downloads</a></sub>
+</p>
+
+<br>
+<br>
+
+<img src=".github/assets/app.png" alt="LocalHeart chatting with a brain called Swift, running on this computer" width="100%">
+
+<br>
+<br>
+
+<img src=".github/assets/why.png" alt="Why LocalHeart. Picks what fits: checks your computer and shows which AIs run great. Any AI, one search: all of Hugging Face and the Ollama library. Settings in plain words: Imagination, Answer length, Memory. Nothing leaves: chats stay on your computer, and Offline mode cuts the internet." width="100%">
+
+<br>
+<br>
+
+<img src=".github/assets/gallery.png" alt="A closer look: pick a brain matched to your computer, tune it with plain sliders, and ask two brains the same question. Also: teach it your files, share a brain, eco mode, heart health, family mode." width="100%">
+
+<br>
+<br>
+
+<img src=".github/assets/compare.png" alt="Side by side. Cloud AI: chats leave, not free, not offline. Other local apps: private and free, but full of jargon. LocalHeart: private, free, offline, no jargon, and knows what your computer can run." width="100%">
+
+<br>
 <br>
 
 ## Install
 
-1. Click the download for your computer above.
-2. Open it. Nothing else to install.
-3. First time only, your computer asks before opening a free app. [Here's what to click](https://git-ganesh123.github.io/LocalHeart/#first-open).
+**1.** &nbsp;Download for your computer above.<br>
+**2.** &nbsp;Open it.<br>
+**3.** &nbsp;First time only, your computer asks before opening a free app. That's normal.
 
 <details>
-<summary><b>Mac: one-time “Open Anyway” step</b></summary>
+<summary><b>Mac</b> &nbsp;·&nbsp; the one-time “Open Anyway” step</summary>
 <br>
 
-LocalHeart isn't Apple-notarized yet (that needs a paid Apple developer account), so macOS asks once. This is expected, not a broken download.
+LocalHeart isn't Apple-notarized yet, so macOS asks once.<br>
+Which Mac? Apple menu → About This Mac. “Apple M…” means Apple chip.
 
 1. Drag LocalHeart into Applications and open it.
 2. When macOS says it can't check the app, click **Done**.
-3. Open **System Settings → Privacy & Security**, scroll down, click **Open Anyway**, and confirm.
+3. Open **System Settings → Privacy & Security**, scroll down, click **Open Anyway**.
 
-After that it opens normally, and in-app updates don't ask again. Building from source (below) never shows this step.
+After that it opens normally, and updates never ask again.
 
 </details>
 
+<details>
+<summary><b>Windows</b> &nbsp;·&nbsp; “Windows protected your PC”</summary>
+<br>
+
+Click **More info**, then **Run anyway**. Only the first time.
+
+</details>
+
+<details>
+<summary><b>Linux</b> &nbsp;·&nbsp; AppImage or .deb</summary>
+<br>
+
+AppImage: right-click → Properties → allow running as a program.<br>
+Prefer a package? Get the [.deb](https://github.com/Git-Ganesh123/localheart/releases/latest/download/LocalHeart-Linux.deb).
+
+</details>
+
+<br>
+<br>
+
+## Private by design
+
+|  |  |
+| :-- | :-- |
+| **Chats** | One local file. Never uploaded. |
+| **Network** | Only Hugging Face, the Ollama library and GitHub. All in one file: [`net.rs`](src-tauri/src/net.rs). |
+| **Offline mode** | One switch. Nothing goes out. |
+| **Tracking** | None. No accounts, no telemetry. |
+
+<br>
 <br>
 
 ## For developers
 
 ```sh
-./scripts/setup.sh    # Mac/Linux, one time (Windows: scripts\setup.ps1)
-npm run app
+./scripts/setup.sh     # one time  ·  Windows: scripts\setup.ps1
+npm run app            # opens LocalHeart with live reload
 ```
 
-Or open it in a [Codespace](https://codespaces.new/Git-Ganesh123/localheart) with nothing to install. See [CONTRIBUTING.md](CONTRIBUTING.md).
+No install at all? Open a [Codespace](https://codespaces.new/Git-Ganesh123/localheart).
 
 | Part | Where |
-| --- | --- |
-| Interface (React + TypeScript) | `src/` |
-| Core (Rust): hardware check, downloads, engine, chat, settings | `src-tauri/src/` |
-| Curated model list | `catalog/catalog.json` |
-| The only network code, with its host allow-list | `src-tauri/src/net.rs` |
+| :-- | :-- |
+| Interface · React + TypeScript | [`src/`](src) |
+| Core · Rust | [`src-tauri/src/`](src-tauri/src) |
+| Curated brains | [`catalog/catalog.json`](catalog/catalog.json) |
+| Website | [`docs/`](docs) |
+
+More in [CONTRIBUTING.md](CONTRIBUTING.md).
 
 <br>
+<br>
 
-## Support
+## Links
 
-A hobby project, so support isn't promised. Check the [FAQ](docs/FAQ.md) first. Questions go to [Discussions](../../discussions), confirmed bugs to Issues.
+[Website](https://git-ganesh123.github.io/LocalHeart/) &nbsp;·&nbsp; [What's new](CHANGELOG.md) &nbsp;·&nbsp; [FAQ](docs/FAQ.md) &nbsp;·&nbsp; [Discussions](https://github.com/Git-Ganesh123/localheart/discussions) &nbsp;·&nbsp; [Security](SECURITY.md)
+
+<sub>A hobby project, so support isn't promised. The FAQ answers most things.</sub>
 
 <br>
+<br>
+
+<a href="https://git-ganesh123.github.io/LocalHeart/"><img src=".github/assets/footer.png" alt="Give your computer a heart." width="100%"></a>
 
 <p align="center">
-<img src="docs/icon.svg" width="28" alt=""><br>
-<sub><a href="LICENSE">MIT</a> © Ganesh · Models you download keep their own licences, shown in the app before download.</sub>
+<sub><a href="LICENSE">MIT</a> © Ganesh &nbsp;·&nbsp; Brains you download keep their own licences, shown before download.</sub>
 </p>
