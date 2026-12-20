@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated": "2026-12-16",
+  "updated": "2026-12-20",
   "models": [
     {
       "id": "seed",
@@ -51,7 +51,12 @@
         }
       ],
       "color": "#B8E986",
-      "rank": 1
+      "rank": 1,
+      "best": {
+        "temperature": 0.2,
+        "topP": 0.9,
+        "by": "Hugging Face"
+      }
     },
     {
       "id": "pebble",
@@ -103,7 +108,14 @@
         }
       ],
       "color": "#9AD7C4",
-      "rank": 2
+      "rank": 2,
+      "best": {
+        "temperature": 0.7,
+        "topP": 0.8,
+        "topK": 20,
+        "minP": 0.0,
+        "by": "Qwen"
+      }
     },
     {
       "id": "dot",
@@ -155,7 +167,14 @@
         }
       ],
       "color": "#F7A8C8",
-      "rank": 3
+      "rank": 3,
+      "best": {
+        "temperature": 1.0,
+        "topP": 0.95,
+        "topK": 64,
+        "minP": 0.0,
+        "by": "Google"
+      }
     },
     {
       "id": "bean",
@@ -200,7 +219,12 @@
         }
       ],
       "color": "#8FD3FE",
-      "rank": 3
+      "rank": 3,
+      "best": {
+        "temperature": 0.6,
+        "topP": 0.9,
+        "by": "Meta"
+      }
     },
     {
       "id": "tinker",
@@ -251,7 +275,14 @@
         }
       ],
       "color": "#C3A6FF",
-      "rank": 2
+      "rank": 2,
+      "best": {
+        "temperature": 0.7,
+        "topP": 0.8,
+        "topK": 20,
+        "repeatPenalty": 1.1,
+        "by": "Qwen"
+      }
     },
     {
       "id": "spark",
@@ -303,7 +334,14 @@
         }
       ],
       "color": "#7BE0A8",
-      "rank": 4
+      "rank": 4,
+      "best": {
+        "temperature": 0.7,
+        "topP": 0.8,
+        "topK": 20,
+        "minP": 0.0,
+        "by": "Qwen"
+      }
     },
     {
       "id": "grain",
@@ -408,7 +446,12 @@
         }
       ],
       "color": "#FFD27A",
-      "rank": 5
+      "rank": 5,
+      "best": {
+        "temperature": 0.6,
+        "topP": 0.95,
+        "by": "Hugging Face"
+      }
     },
     {
       "id": "swift",
@@ -436,7 +479,12 @@
         }
       ],
       "color": "#5FD4E8",
-      "rank": 5.5
+      "rank": 5.5,
+      "best": {
+        "temperature": 0.6,
+        "topP": 0.9,
+        "by": "Meta"
+      }
     },
     {
       "id": "quill",
@@ -541,7 +589,14 @@
         }
       ],
       "color": "#F7A8C8",
-      "rank": 6
+      "rank": 6,
+      "best": {
+        "temperature": 1.0,
+        "topP": 0.95,
+        "topK": 64,
+        "minP": 0.0,
+        "by": "Google"
+      }
     },
     {
       "id": "nova",
@@ -595,7 +650,14 @@
         }
       ],
       "color": "#5EEAD4",
-      "rank": 8
+      "rank": 8,
+      "best": {
+        "temperature": 0.7,
+        "topP": 0.8,
+        "topK": 20,
+        "minP": 0.0,
+        "by": "Qwen"
+      }
     },
     {
       "id": "breeze",
@@ -674,7 +736,14 @@
         }
       ],
       "color": "#A98BFF",
-      "rank": 7
+      "rank": 7,
+      "best": {
+        "temperature": 0.7,
+        "topP": 0.8,
+        "topK": 20,
+        "repeatPenalty": 1.1,
+        "by": "Qwen"
+      }
     },
     {
       "id": "fern",
@@ -728,7 +797,14 @@
         }
       ],
       "color": "#A7E3A1",
-      "rank": 7
+      "rank": 7,
+      "best": {
+        "temperature": 1.0,
+        "topP": 0.95,
+        "topK": 64,
+        "minP": 0.0,
+        "by": "Google"
+      }
     },
     {
       "id": "harbor",
@@ -780,7 +856,12 @@
         }
       ],
       "color": "#6FA8DC",
-      "rank": 7
+      "rank": 7,
+      "best": {
+        "temperature": 0.6,
+        "topP": 0.9,
+        "by": "Meta"
+      }
     },
     {
       "id": "sage",
@@ -828,7 +909,14 @@
         }
       ],
       "color": "#FF7A3D",
-      "rank": 9
+      "rank": 9,
+      "best": {
+        "temperature": 0.7,
+        "topP": 0.8,
+        "topK": 20,
+        "minP": 0.0,
+        "by": "Qwen"
+      }
     },
     {
       "id": "forge",
@@ -933,7 +1021,14 @@
         }
       ],
       "color": "#FFC857",
-      "rank": 9.5
+      "rank": 9.5,
+      "best": {
+        "temperature": 1.0,
+        "topP": 0.95,
+        "topK": 64,
+        "minP": 0.0,
+        "by": "Google"
+      }
     },
     {
       "id": "atlas",
@@ -980,7 +1075,14 @@
         }
       ],
       "color": "#FF8F5A",
-      "rank": 10
+      "rank": 10,
+      "best": {
+        "temperature": 0.7,
+        "topP": 0.8,
+        "topK": 20,
+        "minP": 0.0,
+        "by": "Qwen"
+      }
     },
     {
       "id": "orbit",
@@ -1040,7 +1142,12 @@
         }
       ],
       "color": "#B4B9FF",
-      "rank": 11
+      "rank": 11,
+      "best": {
+        "temperature": 1.0,
+        "topP": 1.0,
+        "by": "OpenAI"
+      }
     },
     {
       "id": "vista",
@@ -1094,7 +1201,12 @@
         }
       ],
       "color": "#FF9E80",
-      "rank": 11
+      "rank": 11,
+      "best": {
+        "temperature": 0.15,
+        "topP": 1.0,
+        "by": "Mistral"
+      }
     },
     {
       "id": "comet",
@@ -1149,7 +1261,14 @@
         }
       ],
       "color": "#FFC46B",
-      "rank": 12
+      "rank": 12,
+      "best": {
+        "temperature": 0.7,
+        "topP": 0.8,
+        "topK": 20,
+        "minP": 0.0,
+        "by": "Qwen"
+      }
     },
     {
       "id": "oracle",
@@ -1195,7 +1314,14 @@
         }
       ],
       "color": "#E8E3D9",
-      "rank": 12
+      "rank": 12,
+      "best": {
+        "temperature": 0.7,
+        "topP": 0.8,
+        "topK": 20,
+        "minP": 0.0,
+        "by": "Qwen"
+      }
     },
     {
       "id": "titan",
@@ -1228,7 +1354,12 @@
         }
       ],
       "color": "#C9CBD1",
-      "rank": 12
+      "rank": 12,
+      "best": {
+        "temperature": 0.6,
+        "topP": 0.9,
+        "by": "Meta"
+      }
     }
   ]
 }

@@ -40,7 +40,11 @@ pub struct Share {
 
 pub fn from_model(m: &Model, pick: &FileOpt, tune: Option<Tune>) -> Share {
     Share {
-        id: if m.curated { m.id.clone() } else { String::new() },
+        id: if m.curated {
+            m.id.clone()
+        } else {
+            String::new()
+        },
         name: m.name.clone(),
         real: m.real.clone(),
         source: m.source.clone(),
@@ -73,7 +77,10 @@ pub fn decode(text: &str) -> Result<Share, String> {
         serde_json::from_str(t).map_err(|_| bad())?
     } else {
         let code = t.rsplit('#').next().unwrap_or(t).trim();
-        let code = code.find(PREFIX).map(|i| &code[i + PREFIX.len()..]).ok_or_else(bad)?;
+        let code = code
+            .find(PREFIX)
+            .map(|i| &code[i + PREFIX.len()..])
+            .ok_or_else(bad)?;
         let code: String = code
             .chars()
             .take_while(|c| c.is_ascii_alphanumeric() || *c == '-' || *c == '_')
@@ -96,7 +103,11 @@ fn check(s: &Share) -> Result<(), &'static str> {
     if !repo.is_match(&s.repo) || s.repo.contains("..") {
         return Err("repo");
     }
-    if s.source == "hf" && (!file.is_match(&s.file) || s.file.contains("..") || !s.file.to_lowercase().ends_with(".gguf")) {
+    if s.source == "hf"
+        && (!file.is_match(&s.file)
+            || s.file.contains("..")
+            || !s.file.to_lowercase().ends_with(".gguf"))
+    {
         return Err("file");
     }
     if s.size == 0 || s.size > 400_000_000_000 || !(0.01..=1000.0).contains(&s.params) {
@@ -161,6 +172,7 @@ pub fn to_model(s: &Share, catalogue: &[Model]) -> Model {
         color: s.color.clone(),
         gated: false,
         curated: false,
+        best: None,
     }
 }
 
@@ -172,10 +184,19 @@ mod tests {
     fn round_trip() {
         let cat = crate::catalog::bundled();
         let m = cat.iter().find(|m| m.id == "seed").unwrap();
-        let tune = Tune { creativity: 3, length: 1, memory: 2, preset: "stories".into() };
+        let tune = Tune {
+            creativity: 3,
+            length: 1,
+            memory: 2,
+            preset: "stories".into(),
+        };
         let code = encode(&from_model(m, &m.files[1], Some(tune)));
         assert!(code.len() < 900, "{}", code.len());
-        for text in [code.clone(), format!("{LINK}{code}"), format!("Try this: {LINK}{code} \n")] {
+        for text in [
+            code.clone(),
+            format!("{LINK}{code}"),
+            format!("Try this: {LINK}{code} \n"),
+        ] {
             let s = decode(&text).unwrap();
             let back = to_model(&s, &cat);
             assert_eq!(back.id, "seed");

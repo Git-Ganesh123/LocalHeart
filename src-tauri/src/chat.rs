@@ -163,7 +163,9 @@ pub async fn send(
         }
     };
 
-    let p = tune.params();
+    // Each brain gets the settings its makers recommend.
+    let best = crate::catalog::best_for(model.catalog_id.as_deref(), &model.repo);
+    let p = tune.params_for(best.as_ref());
     let mut eng = state.engine.lock().await;
     if eng.model_id != model.id {
         let _ = ch.send(ChatEvent::Phase {
@@ -177,7 +179,10 @@ pub async fn send(
     // The engine may run with less chat memory than asked, to protect the computer.
     let ctx = eng.ctx;
     // Eco mode keeps answers shorter so the processor rests sooner.
-    let max_tokens = p.max_tokens.min(ctx / 2).min(if eco { 400 } else { u32::MAX });
+    let max_tokens = p
+        .max_tokens
+        .min(ctx / 2)
+        .min(if eco { 400 } else { u32::MAX });
     // Roughly 3 characters a token; keep room for the reply and the instructions.
     let mut room = ctx.saturating_sub(max_tokens + 400) as usize * 3;
     db::touch_model(&state.db(), &model.id);
@@ -245,6 +250,7 @@ pub async fn send(
         "temperature": p.temperature,
         "top_p": p.top_p,
         "min_p": p.min_p,
+        "top_k": p.top_k,
         "max_tokens": max_tokens,
         "repeat_penalty": p.repeat_penalty,
         "cache_prompt": true,

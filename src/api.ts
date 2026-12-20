@@ -23,6 +23,8 @@ export interface Offer {
   color: string;
   gated: boolean;
   curated: boolean;
+  /** Settings its makers recommend, when known. */
+  best?: { temperature: number; topP: number; topK?: number; minP?: number; repeatPenalty?: number; by: string };
   pick: FileOpt;
   fit: Fit;
   recommended: boolean;
@@ -80,9 +82,15 @@ export interface LocalModel {
 
 export interface Tune { creativity: number; length: number; memory: number; preset: string }
 
+/** Real engine numbers. maker: who recommends this brain's settings; tuned: theirs are in use now. */
+export interface Params {
+  temperature: number; topP: number; minP: number; topK: number; maxTokens: number; ctx: number; repeatPenalty: number;
+  maker?: string; tuned: boolean;
+}
+
 export interface Settings {
   tune: Tune;
-  params: { temperature: number; topP: number; minP: number; maxTokens: number; ctx: number; repeatPenalty: number };
+  params: Params;
   family: boolean;
   familyAge: string;
   hasPin: boolean;
@@ -154,6 +162,7 @@ export const api = {
   deleteConversation: (id: string) => invoke<void>('delete_conversation', { id }),
   settings: () => invoke<Settings>('get_settings'),
   setTune: (tune: Tune) => invoke<void>('set_tune', { tune }),
+  brainParams: (modelId: string | null, tune: Tune) => invoke<Params>('brain_params', { modelId, tune }),
   setOffline: (on: boolean) => invoke<void>('set_offline', { on }),
   setOnboarded: () => invoke<void>('set_onboarded'),
   familyOn: (pin: string, age: string) => invoke<void>('family_on', { pin, age }),

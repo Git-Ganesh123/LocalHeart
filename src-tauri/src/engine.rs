@@ -143,13 +143,21 @@ impl Engine {
             "-c",
             &ctx.to_string(),
             "-ngl",
-            if gpu_layers == "none" { "0" } else { gpu_layers },
+            if gpu_layers == "none" {
+                "0"
+            } else {
+                gpu_layers
+            },
             "-t",
             &hw.threads.to_string(),
             "-tb",
             &hw.threads.to_string(),
         ])
-        .args(if gpu_layers == "none" { &["-dev", "none"][..] } else { &[][..] })
+        .args(if gpu_layers == "none" {
+            &["-dev", "none"][..]
+        } else {
+            &[][..]
+        })
         .arg("--jinja")
         // The server's defaults are built for big machines. Each of these can
         // quietly take gigabytes, so keep them small. Set through the
@@ -679,12 +687,16 @@ pub fn kill_leftover(pid_file: &Path) -> bool {
 /// Stops every engine started from our own engine folder. At start-up none of
 /// them can be in use, so any that run were left behind.
 pub fn kill_strays(engine_dir: &Path) {
-    let dir = engine_dir.canonicalize().unwrap_or_else(|_| engine_dir.to_path_buf());
+    let dir = engine_dir
+        .canonicalize()
+        .unwrap_or_else(|_| engine_dir.to_path_buf());
     let mut sys = sysinfo::System::new();
     sys.refresh_processes(sysinfo::ProcessesToUpdate::All, true);
     for (pid, p) in sys.processes() {
         let ours = p.name().to_string_lossy().contains("llama-server")
-            && p.exe().map(|e| e.starts_with(&dir) || e.starts_with(engine_dir)).unwrap_or(false);
+            && p.exe()
+                .map(|e| e.starts_with(&dir) || e.starts_with(engine_dir))
+                .unwrap_or(false);
         if ours {
             kill_pid(pid.as_u32());
         }

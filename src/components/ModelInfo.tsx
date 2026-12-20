@@ -36,6 +36,12 @@ export function ModelInfo({ o, mine, hw }: { o: Offer; mine?: LocalModel; hw: Ha
           <dt>Speed</dt>
           <dd>about {wps} words a second{wps >= 8 ? <span> · replies start in seconds</span> : <span> · slower, you’ll see it think</span>}</dd>
         </div>
+        {o.best && (
+          <div>
+            <dt>Settings</dt>
+            <dd>tuned the way {o.best.by} recommends</dd>
+          </div>
+        )}
       </dl>
       <p className={`verdict ${fit}`}><i />{verdict}</p>
       <p className="fine">Memory is only used while the chat is open, and freed after 10 quiet minutes. Remove a brain any time to get the space back.</p>
