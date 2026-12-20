@@ -1,19 +1,105 @@
-# FAQ
+<p align="center"><img src="icon.svg" width="48" alt=""></p>
 
-**Is it really free?** Yes. No accounts, no ads, no paid tier.
+<h1 align="center">FAQ</h1>
 
-**Does anything leave my computer?** Only searches and downloads, which go straight to Hugging Face, the Ollama library or GitHub. Chats never leave. Turn on Offline mode (the wifi button) to block all of that too.
+<p align="center"><sub>Quick answers. Tap a question to open it.</sub></p>
 
-**It's slow.** Pick a brain marked *Runs great*, or lower *Memory* in Tune. On computers without a graphics chip, small brains (under 4 GB) feel best.
+<br>
 
-**It says it needs more memory.** Close other apps, pick a smaller brain, or lower *Memory* in Tune.
+### Basics
 
-**My graphics chip isn't used.** NVIDIA (Windows and Linux), Apple Silicon and AMD on Linux are used automatically. Others run on the processor for now.
+<details>
+<summary><b>Is it really free?</b></summary>
+<br>
 
-**Where are models stored?** In the app's data folder: `~/Library/Application Support/app.localheart.desktop` (macOS), `%APPDATA%\app.localheart.desktop` (Windows), `~/.local/share/app.localheart.desktop` (Linux).
+Yes. No accounts, no ads, no paid tier.
 
-**How do I remove a brain?** Brains → Yours → pick it → Remove.
+</details>
 
-**How do I uninstall?** Uninstall the app as usual, then delete the data folder above.
+<details>
+<summary><b>Does anything leave my computer?</b></summary>
+<br>
 
-**I forgot the Family mode PIN.** Tune → Advanced isn't available in Family mode, so delete the data folder above to reset (this also deletes chats and brains).
+Only searches and downloads, which go straight to Hugging Face, the Ollama library or GitHub. Chats never leave.
+
+Turn on **Offline mode** (the wifi button) to block even that.
+
+</details>
+
+<br>
+
+### Speed and memory
+
+<details>
+<summary><b>It's slow.</b></summary>
+<br>
+
+Pick a brain marked *Runs great*, or lower *Memory* in Tune. Without a graphics chip, small brains (under 4 GB) feel best.
+
+</details>
+
+<details>
+<summary><b>It says it needs more memory.</b></summary>
+<br>
+
+Close other apps, pick a smaller brain, or lower *Memory* in Tune.
+
+</details>
+
+<details>
+<summary><b>My graphics chip isn't used.</b></summary>
+<br>
+
+NVIDIA (Windows and Linux), Apple Silicon and AMD on Linux are used automatically. Others run on the processor for now.
+
+</details>
+
+<br>
+
+### Files and removal
+
+<details>
+<summary><b>Where are brains stored?</b></summary>
+<br>
+
+In the app's data folder:
+
+| | |
+| :-- | :-- |
+| macOS | `~/Library/Application Support/app.localheart.desktop` |
+| Windows | `%APPDATA%\app.localheart.desktop` |
+| Linux | `~/.local/share/app.localheart.desktop` |
+
+</details>
+
+<details>
+<summary><b>How do I remove a brain?</b></summary>
+<br>
+
+**Brains → Yours →** pick it **→ Remove**.
+
+</details>
+
+<details>
+<summary><b>How do I uninstall?</b></summary>
+<br>
+
+Uninstall the app as usual, then delete the data folder above.
+
+</details>
+
+<br>
+
+### Family mode
+
+<details>
+<summary><b>I forgot the Family mode PIN.</b></summary>
+<br>
+
+Delete the data folder above to reset. This also deletes chats and brains.
+
+</details>
+
+<br>
+
+<p align="center"><sub>Still stuck? Ask in <a href="https://github.com/Git-Ganesh123/localheart/discussions">Discussions</a>. Support isn't promised, but someone may help.</sub></p>
