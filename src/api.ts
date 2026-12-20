@@ -114,6 +114,8 @@ export interface Vitals {
   eco: boolean;
 }
 
+export interface Storage { brains: number; engine: number; other: number; count: number }
+
 export interface Conversation { id: string; title: string; modelId: string | null; updatedAt: number }
 export interface Message { id: number; role: 'user' | 'assistant'; content: string; meta: string | null }
 
@@ -169,6 +171,12 @@ export const api = {
   familyOff: (pin: string) => invoke<void>('family_off', { pin }),
   clearAll: (pin?: string) => invoke<void>('clear_all_data', { pin }),
   diagnostics: () => invoke<string>('diagnostics'),
+  chatFileName: (id: string) => invoke<string>('chat_file_name', { id }),
+  exportChat: (id: string, path: string) => invoke<string>('export_chat', { id, path }),
+  storage: () => invoke<Storage>('get_storage'),
+  showDataFolder: () => invoke<void>('show_data_folder'),
+  clearChats: (pin?: string) => invoke<void>('clear_chats', { pin }),
+  onMenu: (fn: (action: string) => void) => listen<string>('menu', (e) => fn(e.payload)),
   onProgress: (fn: (p: Progress) => void) => listen<Progress>('download', (e) => fn(e.payload)),
   onGuard: (fn: (msg: string) => void) => listen<string>('guard', (e) => fn(e.payload)),
 };

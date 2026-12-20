@@ -6,7 +6,9 @@ mod chat;
 mod db;
 mod download;
 mod engine;
+mod export;
 mod hardware;
+mod menu;
 mod net;
 mod settings;
 mod share;
@@ -588,6 +590,102 @@ fn newer(a: &str, b: &str) -> bool {
     p(a) > p(b)
 }
 
+// ---------- file and storage ----------
+
+/// A suggested file name for saving a chat.
+#[tauri::command]
+fn chat_file_name(state: State<'_, AppState>, id: String) -> Res<String> {
+    let db = state.db();
+    let conv = db::conversations(&db)
+        .map_err(err)?
+        .into_iter()
+        .find(|c| c.id == id)
+        .ok_or("That chat is gone.")?;
+    Ok(export::file_name(&conv.title))
+}
+
+/// Saves a chat as Markdown where the person chose in the save dialog.
+/// The text is made here from the saved chat, never sent in from the page.
+#[tauri::command]
+fn export_chat(state: State<'_, AppState>, id: String, path: String) -> Res<String> {
+    let text = {
+        let db = state.db();
+        let conv = db::conversations(&db)
+            .map_err(err)?
+            .into_iter()
+            .find(|c| c.id == id)
+            .ok_or("That chat is gone.")?;
+        let brain = conv
+            .model_id
+            .as_deref()
+            .and_then(|m| db::model(&db, m))
+            .map(|m| m.name);
+        let msgs = db::messages(&db, &id).map_err(err)?;
+        export::markdown(&conv, brain.as_deref(), &msgs)
+    };
+    let path = export::md_path(&path);
+    std::fs::write(&path, text).map_err(|_| "Couldn't save the file there.".to_string())?;
+    Ok(path
+        .file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_default())
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct Storage {
+    /// Brains, finished or not.
+    brains: u64,
+    /// The AI engine.
+    engine: u64,
+    /// Chats, settings and taught files.
+    other: u64,
+    count: usize,
+}
+
+#[tauri::command]
+async fn get_storage(state: State<'_, AppState>) -> Res<Storage> {
+    let count = db::models(&state.db())
+        .map_err(err)?
+        .iter()
+        .filter(|m| m.status == "ready")
+        .count();
+    let data = state.data.clone();
+    tokio::task::spawn_blocking(move || {
+        let brains = export::size_of(&data.join("models"));
+        let engine = export::size_of(&data.join("engine"));
+        let all = export::size_of(&data);
+        Storage {
+            brains,
+            engine,
+            other: all.saturating_sub(brains + engine),
+            count,
+        }
+    })
+    .await
+    .map_err(err)
+}
+
+/// Opens LocalHeart's folder in Finder, Explorer or the file manager.
+#[tauri::command]
+fn show_data_folder(app: AppHandle, state: State<'_, AppState>) -> Res<()> {
+    use tauri_plugin_opener::OpenerExt;
+    let models = state.data.join("models");
+    let target = if models.exists() { models } else { state.data.clone() };
+    app.opener()
+        .reveal_item_in_dir(target)
+        .map_err(|_| "Couldn't open the folder.".to_string())
+}
+
+#[tauri::command]
+fn clear_chats(state: State<'_, AppState>, pin: Option<String>) -> Res<()> {
+    let f = state.family();
+    if f.enabled && !f.check(pin.as_deref().unwrap_or("")) {
+        return Err("That PIN isn't right.".into());
+    }
+    db::clear_chats(&state.db()).map_err(err)
+}
+
 #[tauri::command]
 fn diagnostics(state: State<'_, AppState>) -> String {
     let hw = state.hardware();
@@ -607,7 +705,13 @@ fn diagnostics(state: State<'_, AppState>) -> String {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    tauri::Builder::default()
+    let builder = tauri::Builder::default();
+    // The Mac menu bar. Windows and Linux use the same actions by shortcut.
+    #[cfg(target_os = "macos")]
+    let builder = builder
+        .menu(menu::build)
+        .on_menu_event(|app, e| menu::on_event(app, e.id().as_ref()));
+    builder
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_process::init())
@@ -758,6 +862,11 @@ pub fn run() {
             save_share,
             open_share,
             open_share_file,
+            chat_file_name,
+            export_chat,
+            get_storage,
+            show_data_folder,
+            clear_chats,
         ])
         .build(tauri::generate_context!())
         .expect("error while running LocalHeart")

@@ -2,7 +2,9 @@ import { useEffect } from 'react';
 import { UpdatePill } from './components/UpdatePill';
 import { api } from './api';
 import { Heart } from './components/Heart';
-import { IconBrains, IconChat, IconHistory, IconLearn, IconShield, IconTeach, IconTune, IconWifi } from './components/Icons';
+import { IconBrains, IconChat, IconGear, IconHistory, IconLearn, IconShield, IconTeach, IconTune, IconWifi } from './components/Icons';
+import { ImportSheet } from './components/Share';
+import { run, shortcut } from './actions';
 import { Chat } from './screens/Chat';
 import { Download } from './screens/Download';
 import { History } from './screens/History';
@@ -10,15 +12,26 @@ import { Learn } from './screens/Learn';
 import { Teach } from './screens/Teach';
 import { Pick } from './screens/Pick';
 import { Scan } from './screens/Scan';
+import { Settings } from './screens/Settings';
 import { Tune } from './screens/Tune';
 import { Welcome } from './screens/Welcome';
 import { useApp } from './store';
 
 export default function App() {
-  const { screen, panel, toast, settings, boot, go } = useApp();
+  const { screen, panel, toast, settings, sheet, boot, go, openSettings } = useApp();
   useEffect(() => {
     boot();
   }, [boot]);
+  // The menu bar and the keyboard shortcuts run the same actions.
+  useEffect(() => {
+    const off = api.onMenu(run);
+    const keys = (e: KeyboardEvent) => {
+      const a = shortcut(e);
+      if (a) { e.preventDefault(); run(a); }
+    };
+    window.addEventListener('keydown', keys);
+    return () => { off.then((f) => f()); window.removeEventListener('keydown', keys); };
+  }, []);
 
   const onboarding = screen === 'welcome' || screen === 'scan';
   const togglePanel = (p: 'tune' | 'history' | 'teach') => useApp.setState({ panel: panel === p ? null : p });
@@ -45,8 +58,10 @@ export default function App() {
             aria-label={settings?.offline ? 'Offline mode on' : 'Offline mode off'} title="Offline mode" onClick={toggleOffline}>
             <IconWifi off={settings?.offline} />
           </button>
-          <button className={`icon-btn ${settings?.family ? 'safe' : ''}`} aria-label={settings?.family ? 'Family mode on' : 'Family mode'}
-            title="Family mode" onClick={() => togglePanel('tune')}><IconShield /></button>
+          {settings?.family && (
+            <button className="icon-btn safe" aria-label="Family mode on" title="Family mode is on" onClick={() => openSettings()}><IconShield /></button>
+          )}
+          <button className={`icon-btn ${screen === 'settings' ? 'on' : ''}`} aria-label="Settings" title="Settings" onClick={() => openSettings()}><IconGear /></button>
         </nav>
       )}
       <main>
@@ -56,12 +71,14 @@ export default function App() {
         {screen === 'download' && <Download />}
         {screen === 'chat' && <Chat />}
         {screen === 'learn' && <Learn />}
+        {screen === 'settings' && <Settings />}
         {panel && <div className="scrim" onClick={() => useApp.setState({ panel: null })} />}
         {panel === 'tune' && <Tune />}
         {panel === 'history' && <History />}
         {panel === 'teach' && <Teach />}
+        {sheet === 'import' && <ImportSheet onClose={() => useApp.setState({ sheet: null })} />}
         {toast && <div className="toast" role="status">{toast}</div>}
-        {settings && !onboarding && <UpdatePill offline={settings.offline} />}
+        {settings && !onboarding && <UpdatePill offline={settings.offline} version={settings.version} />}
       </main>
     </div>
   );

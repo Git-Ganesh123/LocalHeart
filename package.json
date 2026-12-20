@@ -1,7 +1,7 @@
 {
   "name": "localheart",
   "private": true,
-  "version": "0.1.8",
+  "version": "0.1.9",
   "description": "Your own AI, on your computer. Free, private, open source.",
   "license": "MIT",
   "type": "module",
@@ -11,11 +11,12 @@
     "doctor": "node scripts/doctor.mjs",
     "setup": "node -e \"require('child_process').execSync(process.platform==='win32'?'powershell -ExecutionPolicy Bypass -File scripts\\\\setup.ps1':'./scripts/setup.sh',{stdio:'inherit'})\"",
     "installers": "tauri build",
-    "test": "cd src-tauri && cargo test",
+    "test": "node --test scripts/*.test.mjs && cd src-tauri && cargo test",
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "typecheck": "tsc --noEmit",
-    "tauri": "tauri"
+    "tauri": "tauri",
+    "notes:check": "node scripts/release-notes.mjs --check"
   },
   "dependencies": {
     "@fontsource-variable/geist": "^5.2.0",

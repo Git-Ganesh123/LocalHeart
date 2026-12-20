@@ -3,11 +3,28 @@ import { check, type Update } from '@tauri-apps/plugin-updater';
 import { relaunch } from '@tauri-apps/plugin-process';
 import { openUrl } from '@tauri-apps/plugin-opener';
 import { api } from '../api';
+import { useApp } from '../store';
 
 const PAGE = 'https://git-ganesh123.github.io/LocalHeart/';
 
-/** A quiet pill when a newer LocalHeart is out. One click updates and restarts. */
-export function UpdatePill({ offline }: { offline: boolean }) {
+/** The version that ran last time (null on a first run), then remembers this one.
+ *  Read once per launch, so it's right however often React asks. */
+let before: string | null | undefined;
+function lastVersion(version: string) {
+  if (before === undefined) {
+    before = localStorage.getItem('lh-version');
+    localStorage.setItem('lh-version', version);
+  }
+  return before;
+}
+
+/** A quiet pill when a newer LocalHeart is out. One click updates and restarts.
+ *  Right after an update, it offers what's new instead. */
+export function UpdatePill({ offline, version: current }: { offline: boolean; version: string }) {
+  const [updated, setUpdated] = useState(() => {
+    const seen = lastVersion(current);
+    return !!seen && seen !== current;
+  });
   const [update, setUpdate] = useState<Update | null>(null);
   const [manual, setManual] = useState<string | null>(null); // newer version, but no in-app update for it
   const [pct, setPct] = useState<number | null>(null);
@@ -39,6 +56,16 @@ export function UpdatePill({ offline }: { offline: boolean }) {
     return () => { gone = true; clearInterval(t); window.removeEventListener('lh-check', onAsk); };
   }, [offline]);
 
+  if (updated && !update && !manual) {
+    return (
+      <div className="update-pill rise" role="status">
+        <i />
+        <span>Updated to {current}</span>
+        <button onClick={() => { setUpdated(false); useApp.getState().openSettings('new'); }}>What’s new</button>
+        <button className="x" aria-label="Close" onClick={() => setUpdated(false)}>Close</button>
+      </div>
+    );
+  }
   if (hidden || (!update && !manual)) return null;
   const version = update?.version ?? manual;
 

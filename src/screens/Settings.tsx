@@ -1,0 +1,224 @@
+import { openUrl } from '@tauri-apps/plugin-opener';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import changelog from '../../CHANGELOG.md?raw';
+import { parseNotes } from '../../scripts/notes.mjs';
+import { REPO, SITE, checkUpdates } from '../actions';
+import { api, errorText, gb, type Storage } from '../api';
+import { useApp } from '../store';
+
+export const RELEASES = parseNotes(changelog);
+
+const MODES: ['auto' | 'on' | 'off', string][] = [['auto', 'Auto'], ['on', 'On'], ['off', 'Off']];
+const AGES = [['under10', 'Under 10'], ['10to12', '10 to 12'], ['13to15', '13 to 15']];
+
+function Row({ title, hint, children }: { title: string; hint?: string; children?: ReactNode }) {
+  return (
+    <div className="set-row">
+      <div className="set-text"><b>{title}</b>{hint && <small>{hint}</small>}</div>
+      {children && <div className="set-ctl">{children}</div>}
+    </div>
+  );
+}
+
+function Switch({ on, label, onClick }: { on: boolean; label: string; onClick: () => void }) {
+  return (
+    <button className={`set-switch ${on ? 'on' : ''}`} role="switch" aria-checked={on} aria-label={label} onClick={onClick}>
+      <span className="track"><i /></span>
+    </button>
+  );
+}
+
+function Modes({ value, label, onPick }: { value: string; label: string; onPick: (m: 'auto' | 'on' | 'off') => void }) {
+  return (
+    <div className="set-seg" role="group" aria-label={label}>
+      {MODES.map(([id, text]) => (
+        <button key={id} className={value === id ? 'on' : ''} aria-pressed={value === id} onClick={() => onPick(id)}>{text}</button>
+      ))}
+    </div>
+  );
+}
+
+/** A button that asks for a second tap before doing something that can't be undone. */
+function Sure({ label, sure, onConfirm }: { label: string; sure: string; onConfirm: () => Promise<void> }) {
+  const [armed, setArmed] = useState(false);
+  const t = useRef<number | undefined>(undefined);
+  useEffect(() => () => clearTimeout(t.current), []);
+  return (
+    <button className={`ghost set-danger ${armed ? 'armed' : ''}`} onClick={async () => {
+      if (!armed) {
+        setArmed(true);
+        t.current = window.setTimeout(() => setArmed(false), 3500);
+        return;
+      }
+      clearTimeout(t.current);
+      setArmed(false);
+      await onConfirm();
+    }}>{armed ? sure : label}</button>
+  );
+}
+
+/** "**Name.** text" with bold, and nothing else: notes are shown as plain text, never as HTML. */
+function Note({ text }: { text: string }) {
+  const parts = text.split(/\*\*(.+?)\*\*/g);
+  return <li>{parts.map((p, i) => (i % 2 ? <b key={i}>{p}</b> : p))}</li>;
+}
+
+const when = (d: string) =>
+  d ? new Date(`${d}T12:00:00`).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) : '';
+
+function WhatsNew({ version }: { version: string }) {
+  return (
+    <div className="set-notes">
+      {RELEASES.map((r, i) => (
+        <section key={r.version} className="set-release rise" style={{ animationDelay: `${Math.min(i, 6) * 40}ms` }}>
+          <header>
+            <span className="mono set-ver">{r.version}</span>
+            {r.version === version && <span className="badge mine">This version</span>}
+            <span className="set-date">{when(r.date)}</span>
+          </header>
+          <ul>{r.items.map((t, j) => <Note key={j} text={t} />)}</ul>
+        </section>
+      ))}
+      <button className="link" onClick={() => openUrl(`${REPO}/releases`)}>All releases on GitHub</button>
+    </div>
+  );
+}
+
+function General() {
+  const { settings, hardware, refresh, say } = useApp();
+  const [storage, setStorage] = useState<Storage | null>(null);
+  const [pinFor, setPinFor] = useState<null | 'on' | 'off'>(null);
+  const [pin, setPin] = useState('');
+  const [age, setAge] = useState(settings?.familyAge ?? '10to12');
+  const [pinError, setPinError] = useState('');
+
+  useEffect(() => { api.storage().then(setStorage).catch(() => {}); }, []);
+  if (!settings) return null;
+  const fam = settings.family;
+
+  const toggleOffline = async () => {
+    await api.setOffline(!settings.offline);
+    await refresh();
+  };
+
+  const submitPin = async () => {
+    try {
+      if (pinFor === 'on') await api.familyOn(pin, age);
+      else await api.familyOff(pin);
+      say(pinFor === 'on' ? 'Family mode is on.' : 'Family mode is off.');
+      setPinFor(null);
+      setPin('');
+      setPinError('');
+      await refresh();
+    } catch (e) {
+      setPinError(errorText(e));
+    }
+  };
+
+  return (
+    <>
+      <section className="set-group rise">
+        <h2 className="label">Privacy</h2>
+        <Row title="Offline mode" hint="Nothing leaves this computer. Search and downloads pause.">
+          <Switch on={settings.offline} label="Offline mode" onClick={toggleOffline} />
+        </Row>
+        <Row title="Family mode" hint="Kid-safe answers, locked with a parent PIN.">
+          <Switch on={fam} label="Family mode" onClick={() => { setPinFor(pinFor ? null : fam ? 'off' : 'on'); setPinError(''); setPin(''); }} />
+        </Row>
+        {pinFor && (
+          <div className="pin rise">
+            <label htmlFor="pin" style={{ fontSize: 14, fontWeight: 600 }}>
+              {pinFor === 'off' ? 'Parent PIN to turn off' : settings.hasPin ? 'Parent PIN' : 'Choose a parent PIN (4 to 6 numbers)'}
+            </label>
+            <input id="pin" type="password" inputMode="numeric" autoFocus maxLength={6} value={pin}
+              onChange={(e) => setPin(e.target.value.replace(/\D/g, ''))} onKeyDown={(e) => e.key === 'Enter' && pin.length >= 4 && submitPin()} />
+            {pinFor === 'on' && (
+              <div className="chips" role="group" aria-label="Age">
+                {AGES.map(([id, label]) => (
+                  <button key={id} className={`chip ${age === id ? 'on' : ''}`} aria-pressed={age === id} onClick={() => setAge(id)}>{label}</button>
+                ))}
+              </div>
+            )}
+            {pinError && <p className="error" role="alert">{pinError}</p>}
+            <button className="btn" style={{ height: 44 }} disabled={pin.length < 4} onClick={submitPin}>
+              {pinFor === 'on' ? 'Turn on' : 'Turn off'}
+            </button>
+            {pinFor === 'on' && <p className="muted" style={{ fontSize: 12 }}>No filter is perfect. Stay nearby for young children.</p>}
+          </div>
+        )}
+      </section>
+
+      <section className="set-group rise" style={{ animationDelay: '60ms' }}>
+        <h2 className="label">Your computer</h2>
+        <Row title="Eco" hint="Cooler and quieter. Auto turns it on when on battery or hot.">
+          <Modes value={settings.eco} label="Eco" onPick={async (m) => { await api.setEco(m); await refresh(); }} />
+        </Row>
+        <Row title="Safe mode" hint={`Keeps the AI off the graphics chip. Steadier, a little slower.${settings.safe === 'auto' ? ` Now ${hardware?.safe ? 'on' : 'off'}.` : ''}`}>
+          <Modes value={settings.safe} label="Safe mode" onPick={async (m) => {
+            await api.setSafe(m);
+            useApp.setState({ hardware: await api.hardware() });
+            await refresh();
+          }} />
+        </Row>
+      </section>
+
+      <section className="set-group rise" style={{ animationDelay: '120ms' }}>
+        <h2 className="label">Storage</h2>
+        <Row title="Brains" hint={storage ? `${gb(storage.brains)} GB · ${storage.count} ${storage.count === 1 ? 'brain' : 'brains'}` : ' '}>
+          <button className="ghost" onClick={() => api.showDataFolder().catch((e) => say(errorText(e)))}>Show in folder</button>
+        </Row>
+        {!fam && (
+          <>
+            <Row title="Chats" hint="Every past chat on this computer.">
+              <Sure label="Delete all" sure="Tap again to delete" onConfirm={async () => {
+                try {
+                  await api.clearChats();
+                  useApp.setState({ conversations: [], convId: null, turns: [] });
+                  say('All chats deleted.');
+                } catch (e) { say(errorText(e)); }
+              }} />
+            </Row>
+            <Row title="Everything" hint="Chats, brains, what you taught it and settings.">
+              <Sure label="Clear all" sure="Tap again to clear" onConfirm={async () => {
+                try { await api.clearAll(); location.reload(); } catch (e) { say(errorText(e)); }
+              }} />
+            </Row>
+          </>
+        )}
+      </section>
+
+      <section className="set-group rise" style={{ animationDelay: '180ms' }}>
+        <h2 className="label">About</h2>
+        <Row title={`LocalHeart ${settings.version}`} hint="Free and open source. MIT licence.">
+          <button className="ghost" onClick={checkUpdates}>Check for updates</button>
+        </Row>
+        <div className="set-links">
+          <button className="link" onClick={() => useApp.setState({ settingsTab: 'new' })}>What’s new</button>
+          <button className="link" onClick={() => openUrl(SITE)}>Website</button>
+          <button className="link" onClick={() => openUrl(REPO)}>Source code</button>
+          <button className="link" onClick={() => openUrl(`${REPO}/issues/new/choose`)}>Report a problem</button>
+          <button className="link" onClick={async () => { await navigator.clipboard.writeText(await api.diagnostics()); say('Copied. Paste it into your bug report.'); }}>Copy diagnostics</button>
+        </div>
+      </section>
+    </>
+  );
+}
+
+export function Settings() {
+  const { settings, settingsTab } = useApp();
+  const tab = (t: 'general' | 'new') => useApp.setState({ settingsTab: t });
+  return (
+    <div className="screen scroll set">
+      <div className="set-inner">
+        <header className="set-head rise">
+          <h1>{settingsTab === 'new' ? 'What’s new' : 'Settings'}</h1>
+          <div className="set-seg" role="tablist" aria-label="Settings">
+            <button role="tab" aria-selected={settingsTab === 'general'} className={settingsTab === 'general' ? 'on' : ''} onClick={() => tab('general')}>General</button>
+            <button role="tab" aria-selected={settingsTab === 'new'} className={settingsTab === 'new' ? 'on' : ''} onClick={() => tab('new')}>What’s new</button>
+          </div>
+        </header>
+        {settingsTab === 'new' ? <WhatsNew version={settings?.version ?? ''} /> : <General />}
+      </div>
+    </div>
+  );
+}
