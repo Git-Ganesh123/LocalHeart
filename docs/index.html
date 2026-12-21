@@ -82,13 +82,11 @@
   nav a.get { position: relative; z-index: 1; font-size: 14px; font-weight: 600; padding: 8px 16px; border-radius: 999px; background: var(--text); color: #0b0c0f; transition: box-shadow .3s, background .3s; }
   nav a.get:hover { background: #fff; box-shadow: 0 0 0 4px rgba(255,255,255,.08), 0 6px 22px rgba(255,255,255,.16); }
   /* GitHub: a quiet glass pill that still asks for a star */
-  .gh { position: relative; z-index: 1; display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 12px 0 13px; border-radius: 999px; font-size: 14px; color: var(--soft);
+  .gh { position: relative; z-index: 1; display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 14px 0 12px; border-radius: 999px; font-size: 14px; color: var(--soft);
     background: rgba(255,255,255,.05); box-shadow: inset 0 0 0 1px rgba(255,255,255,.1), inset 0 1px 0 rgba(255,255,255,.1); transition: color .25s, background .25s, box-shadow .3s; }
+  .gh svg { transition: transform .4s cubic-bezier(.3,1.6,.5,1); }
+  .gh:hover svg { transform: rotate(-8deg) scale(1.1); }
   .gh:hover { color: var(--text); background: rgba(255,255,255,.09); box-shadow: inset 0 0 0 1px rgba(255,179,107,.35), inset 0 1px 0 rgba(255,255,255,.14), 0 0 22px rgba(255,122,61,.18); }
-  .gh .star { color: var(--glow); transition: transform .5s cubic-bezier(.3,1.6,.5,1); }
-  .gh:hover .star { transform: rotate(72deg) scale(1.2); }
-  .gh b { font-weight: 500; font-family: var(--mono); font-size: 12px; color: var(--muted); padding-left: 8px; border-left: 1px solid rgba(255,255,255,.12); }
-  .gh b:empty { display: none; }
   nav .gh { margin: 0 4px 0 2px; height: 34px; }
   .gh-hero { margin-top: 2px; height: 40px; padding: 0 16px; }
   [data-magnet] { transition: translate .6s cubic-bezier(.3,1.6,.5,1); }
@@ -229,7 +227,7 @@
 
   @media (max-width: 760px) {
     nav a.l { display: none; }
-    nav .gh span, nav .gh b { display: none; }
+    nav .gh span { display: none; }
     section { padding: 96px 0; }
     .cards { grid-template-columns: 1fr; }
     .card { min-height: 0; padding: 32px; }
@@ -255,7 +253,7 @@
   <a class="brand" href="#top"><img src="icon.svg" alt="">LocalHeart</a>
   <a class="l" href="#why"><span>Why</span></a>
   <a class="l" href="#first-open"><span>Help</span></a>
-  <a class="gh" href="https://github.com/Git-Ganesh123/localheart" data-magnet aria-label="Star LocalHeart on GitHub"><svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg><span>Star</span><svg class="star" width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6-4.9-4.6 6.6-.8z"/></svg><b data-stars></b></a>
+  <a class="gh" href="https://github.com/Git-Ganesh123/localheart" data-magnet aria-label="LocalHeart on GitHub"><svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg><span>GitHub</span></a>
   <a class="get" href="#top" data-dl data-magnet>Download</a>
 </nav>
 
@@ -280,7 +278,7 @@
       <a href="https://github.com/Git-Ganesh123/localheart/releases/latest/download/LocalHeart-Linux.AppImage">AppImage</a>
       <br><span class="mono">About 5 MB · open source · MIT</span>
     </p>
-    <a class="gh gh-hero" href="https://github.com/Git-Ganesh123/localheart" data-magnet><svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg><span>Open source. Star it on GitHub</span><svg class="star" width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6-4.9-4.6 6.6-.8z"/></svg><b data-stars></b></a>
+    <a class="gh gh-hero" href="https://github.com/Git-Ganesh123/localheart" data-magnet><svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg><span>Open source on GitHub</span></a>
   </div>
   <a class="scroll-cue" href="#demo" aria-label="Scroll down"></a>
 </header>
@@ -386,7 +384,7 @@
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v12M6 11l6 6 6-6M5 20h14"/></svg>
       <span>Download for Mac</span>
     </a>
-    <p style="margin:28px 0 0"><a class="gh gh-hero" href="https://github.com/Git-Ganesh123/localheart" data-magnet><svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg><span>Star on GitHub</span><svg class="star" width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6-4.9-4.6 6.6-.8z"/></svg><b data-stars></b></a></p>
+    <p style="margin:28px 0 0"><a class="gh gh-hero" href="https://github.com/Git-Ganesh123/localheart" data-magnet><svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg><span>View on GitHub</span></a></p>
   </div>
 </section>
 
@@ -431,13 +429,6 @@
   else if (/Linux/.test(ua) && !/Android/.test(ua)) { file = 'LocalHeart-Linux.AppImage'; name = 'Linux'; }
   document.querySelectorAll('a.liquid[data-dl]').forEach(a => { a.href = base + file; a.querySelector('span').textContent = 'Download for ' + name; });
 })();
-
-// ---------- live star count on the GitHub pills ----------
-fetch('https://api.github.com/repos/Git-Ganesh123/localheart').then(r => r.ok ? r.json() : null).then(d => {
-  if (!d || !d.stargazers_count) return;
-  const n = d.stargazers_count, t = n >= 1000 ? (n / 1000).toFixed(n >= 10000 ? 0 : 1) + 'k' : String(n);
-  document.querySelectorAll('[data-stars]').forEach(b => b.textContent = t);
-}).catch(() => {});
 
 // ---------- glass light follows the pointer ----------
 document.addEventListener('pointermove', e => {
