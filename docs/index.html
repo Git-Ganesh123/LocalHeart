@@ -63,10 +63,26 @@
   /* nav */
   nav.glass { position: fixed; top: 18px; left: 50%; transform: translateX(-50%); z-index: 20; display: flex; align-items: center; gap: 6px; padding: 6px 6px 6px 16px; border-radius: 999px; }
   nav .brand { display: flex; align-items: center; gap: 10px; font-weight: 600; letter-spacing: -.02em; margin-right: 18px; }
-  nav .brand img { width: 22px; height: 22px; filter: drop-shadow(0 0 10px rgba(255,122,61,.55)); }
-  nav a.l { font-size: 14px; color: var(--muted); padding: 8px 14px; border-radius: 999px; transition: color .2s, background .2s; }
-  nav a.l:hover { color: var(--text); background: rgba(255,255,255,.06); }
-  nav a.get { font-size: 14px; font-weight: 600; padding: 8px 16px; border-radius: 999px; background: var(--text); color: #0b0c0f; }
+  nav.glass { animation: navin .9s var(--ease) both; transition: background .4s, box-shadow .4s; }
+  nav.scrolled { background: rgba(14,15,19,.72); }
+  @keyframes navin { from { opacity: 0; transform: translate(-50%, -14px) scale(.96); } }
+  nav .brand img { width: 22px; height: 22px; filter: drop-shadow(0 0 10px rgba(255,122,61,.55)); transition: transform .3s var(--ease); }
+  nav .brand:hover img { animation: beat 1.1s ease-in-out; }
+  nav a.l { position: relative; z-index: 1; font-size: 14px; color: var(--muted); padding: 8px 14px; border-radius: 999px; transition: color .25s; }
+  nav a.l:hover, nav a.l:focus-visible { color: var(--text); }
+  nav a.l span { display: inline-block; transition: transform .35s var(--ease); }
+  nav a.l:hover span { transform: translateY(-1px); }
+  nav .cell { /* the glass cell that glides to whichever link you point at */
+    position: absolute; z-index: 0; top: 6px; left: 0; height: calc(100% - 12px); width: 0; border-radius: 999px; pointer-events: none; opacity: 0;
+    background: linear-gradient(160deg, rgba(255,255,255,.13), rgba(255,255,255,.04)); box-shadow: inset 0 1px 0 rgba(255,255,255,.18), inset 0 0 0 1px rgba(255,255,255,.05);
+    transition: transform .45s cubic-bezier(.3,1.3,.5,1), width .45s cubic-bezier(.3,1.3,.5,1), opacity .25s;
+  }
+  nav .cell.on { opacity: 1; }
+  nav .cell.jump { transition: opacity .25s; }
+  nav a.get { position: relative; z-index: 1; font-size: 14px; font-weight: 600; padding: 8px 16px; border-radius: 999px; background: var(--text); color: #0b0c0f; transition: box-shadow .3s, background .3s; }
+  nav a.get:hover { background: #fff; box-shadow: 0 0 0 4px rgba(255,255,255,.08), 0 6px 22px rgba(255,255,255,.16); }
+  [data-magnet] { transition: translate .6s cubic-bezier(.3,1.6,.5,1); }
+  [data-magnet].pull { transition: translate .18s ease-out; }
 
   /* hero */
   .hero { position: relative; min-height: 100svh; display: grid; place-items: center; text-align: center; padding: 120px 24px 72px; overflow: hidden; }
@@ -77,7 +93,6 @@
   h1 { margin: 0; font-weight: 600; font-size: clamp(34px, 10.2vw, 168px); line-height: .92; letter-spacing: -.055em; }
   h1 span { display: block; padding: 0 .04em; }
   h1 span + span { background: linear-gradient(90deg, #ffd2a6, #ff8f5a 40%, #ff5e3a); -webkit-background-clip: text; background-clip: text; color: transparent; }
-  .fx-on h1, .fx-on h1 span { color: transparent; background: none; } /* the canvas draws it, so bubbles can bend it */
   .lead { margin: 0; max-width: 520px; font-size: clamp(17px, 2vw, 20px); color: var(--soft); font-weight: 400; }
   .cta { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 12px; margin-top: 8px; }
   .others { font-size: 13px; color: var(--faint); }
@@ -158,6 +173,8 @@
   .compare { max-width: 880px; margin: 0 auto; padding: 12px 12px; }
   .row { display: grid; grid-template-columns: 1.6fr repeat(3, 1fr); align-items: center; min-height: 64px; padding: 0 24px; border-radius: 18px; font-size: 15px; }
   .row + .row { border-top: 1px solid rgba(255,255,255,.05); }
+  .row:not(.th) { transition: background .3s; }
+  .row:not(.th):hover { background: rgba(255,255,255,.03); }
   .row.th { min-height: 56px; font-family: var(--mono); font-size: 11.5px; letter-spacing: .08em; text-transform: uppercase; color: var(--faint); }
   .row > :not(:first-child) { text-align: center; }
   .row .us { color: var(--glow); }
@@ -171,7 +188,10 @@
   /* more */
   .chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; max-width: 860px; margin: 0 auto; }
   .chip { display: inline-flex; align-items: center; gap: 10px; height: 50px; padding: 0 22px; border-radius: 999px; font-size: 15px; color: var(--soft); }
-  .chip i { width: 6px; height: 6px; border-radius: 50%; background: var(--glow); box-shadow: 0 0 10px var(--ember); }
+  .chip { transition: transform .4s var(--ease), color .3s; }
+  .chip:hover { transform: translateY(-3px); color: var(--text); }
+  .chip i { width: 6px; height: 6px; border-radius: 50%; background: var(--glow); box-shadow: 0 0 10px var(--ember); transition: transform .4s var(--ease), box-shadow .4s; }
+  .chip:hover i { transform: scale(1.5); box-shadow: 0 0 16px var(--ember); }
 
   /* final */
   .final { text-align: center; padding: 160px 0 120px; }
@@ -220,11 +240,12 @@
 <div class="ambient" aria-hidden="true"><i></i><i></i><i></i></div>
 
 <nav class="glass">
+  <span class="cell" aria-hidden="true"></span>
   <a class="brand" href="#top"><img src="icon.svg" alt="">LocalHeart</a>
-  <a class="l" href="#why">Why</a>
-  <a class="l" href="#first-open">Help</a>
-  <a class="l" href="https://github.com/Git-Ganesh123/localheart">GitHub</a>
-  <a class="get" href="#top" data-dl>Download</a>
+  <a class="l" href="#why"><span>Why</span></a>
+  <a class="l" href="#first-open"><span>Help</span></a>
+  <a class="l" href="https://github.com/Git-Ganesh123/localheart"><span>GitHub</span></a>
+  <a class="get" href="#top" data-dl data-magnet>Download</a>
 </nav>
 
 <header class="hero" id="top">
@@ -234,11 +255,11 @@
     <h1 id="title"><span>Your own AI.</span><span>On your computer.</span></h1>
     <p class="lead">Pick any AI. Download it in one click. Chat with it on your computer, free forever.</p>
     <div class="cta">
-      <a id="dl" class="liquid" data-dl href="https://github.com/Git-Ganesh123/localheart/releases/latest/download/LocalHeart-Mac-AppleChip.dmg">
+      <a id="dl" class="liquid" data-dl data-magnet href="https://github.com/Git-Ganesh123/localheart/releases/latest/download/LocalHeart-Mac-AppleChip.dmg">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v12M6 11l6 6 6-6M5 20h14"/></svg>
         <span>Download for Mac</span>
       </a>
-      <a class="soft-btn" href="#why">Why it's different <span aria-hidden="true">→</span></a>
+      <a class="soft-btn" href="#why" data-magnet>Why it's different <span aria-hidden="true">→</span></a>
     </div>
     <p class="others">
       <a href="https://github.com/Git-Ganesh123/localheart/releases/latest/download/LocalHeart-Mac-AppleChip.dmg">Mac (Apple chip)</a> ·
@@ -349,7 +370,7 @@
   <div class="wrap reveal">
     <img class="heart" src="icon.svg" alt="">
     <h2>Give your computer<br>a heart.</h2>
-    <a class="liquid" data-dl href="https://github.com/Git-Ganesh123/localheart/releases/latest/download/LocalHeart-Mac-AppleChip.dmg">
+    <a class="liquid" data-dl data-magnet href="https://github.com/Git-Ganesh123/localheart/releases/latest/download/LocalHeart-Mac-AppleChip.dmg">
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v12M6 11l6 6 6-6M5 20h14"/></svg>
       <span>Download for Mac</span>
     </a>
@@ -406,6 +427,34 @@ document.addEventListener('pointermove', e => {
   g.style.setProperty('--x', (e.clientX - r.left) + 'px');
   g.style.setProperty('--y', (e.clientY - r.top) + 'px');
 }, { passive: true });
+
+// ---------- menu bar: a glass cell glides to the link you point at ----------
+(() => {
+  const nav = document.querySelector('nav'), cell = nav.querySelector('.cell');
+  const to = a => {
+    const n = nav.getBoundingClientRect(), r = a.getBoundingClientRect();
+    if (!cell.classList.contains('on')) { cell.classList.add('jump'); cell.getBoundingClientRect(); }
+    cell.style.transform = `translateX(${r.left - n.left}px)`; cell.style.width = r.width + 'px';
+    requestAnimationFrame(() => { cell.classList.remove('jump'); cell.classList.add('on'); });
+  };
+  nav.querySelectorAll('a.l').forEach(a => { a.addEventListener('pointerenter', () => to(a)); a.addEventListener('focus', () => to(a)); });
+  nav.addEventListener('pointerleave', () => cell.classList.remove('on'));
+  nav.addEventListener('focusout', e => { if (!nav.contains(e.relatedTarget)) cell.classList.remove('on'); });
+  const sc = () => nav.classList.toggle('scrolled', scrollY > 40);
+  addEventListener('scroll', sc, { passive: true }); sc();
+})();
+
+// ---------- magnetic buttons: they lean toward the pointer a little ----------
+if (matchMedia('(pointer: fine)').matches && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+  document.querySelectorAll('[data-magnet]').forEach(el => {
+    const pull = el.classList.contains('liquid') ? .16 : .22, max = 10, c = v => Math.max(-max, Math.min(max, v));
+    el.addEventListener('pointermove', e => {
+      const r = el.getBoundingClientRect(), dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height / 2);
+      el.classList.add('pull'); el.style.translate = `${c(dx * pull)}px ${c(dy * pull * 1.3)}px`;
+    });
+    el.addEventListener('pointerleave', () => { el.classList.remove('pull'); el.style.translate = '0 0'; });
+  });
+}
 
 // ---------- reveal on scroll ----------
 const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } }), { threshold: .15 });
@@ -483,6 +532,8 @@ document.querySelectorAll('.reveal').forEach((el, i) => { el.style.transitionDel
     vec3 L2=normalize(vec3(.6,.7,.5));
     col+=pow(max(dot(reflect(-L2,n),vec3(0.,0.,1.)),0.),30.)*.18;
     col+=smoothstep(.9,1.,rim)*.18;
+    col+=vec3(1.,.55,.3)*pow(max(dot(n.xy,normalize(vec2(.55,.65))),0.),3.)*.22; // warm caustic on the far side
+    col+=.02*(1.-rim);
     float m=smoothstep(1.5,-1.,f.x);
     gl_FragColor=vec4(mix(base,col,m),1.);
   }`;
@@ -501,7 +552,7 @@ document.querySelectorAll('.reveal').forEach((el, i) => { el.style.transitionDel
 
   const off = document.createElement('canvas'), cx = off.getContext('2d');
   let W = 0, Hh = 0, dpr = 1, box = null;
-  function paint() { // draw the page behind the bubbles: night, a warm glow, and the headline
+  function paint() { // draw what sits behind the bubbles: night, a warm glow and a dot grid (the headline stays on top)
     const r = hero.getBoundingClientRect(); dpr = Math.min(devicePixelRatio || 1, 1.75);
     W = canvas.width = off.width = Math.round(r.width * dpr); Hh = canvas.height = off.height = Math.round(r.height * dpr);
     gl.viewport(0, 0, W, Hh);
@@ -511,24 +562,18 @@ document.querySelectorAll('.reveal').forEach((el, i) => { el.style.transitionDel
     const g = cx.createRadialGradient(box.x + box.w / 2, box.y + box.h * .62, 0, box.x + box.w / 2, box.y + box.h * .62, box.w * .55);
     g.addColorStop(0, 'rgba(255,122,61,.28)'); g.addColorStop(.5, 'rgba(255,90,40,.08)'); g.addColorStop(1, 'rgba(255,90,40,0)');
     cx.fillStyle = g; cx.fillRect(0, 0, W, Hh);
-    const cs = getComputedStyle(title), fs = parseFloat(cs.fontSize) * dpr;
-    cx.font = `600 ${fs}px Geist, system-ui, sans-serif`;
-    if ('letterSpacing' in cx) cx.letterSpacing = (-0.055 * fs) + 'px';
-    cx.textAlign = 'center'; cx.textBaseline = 'alphabetic';
-    title.querySelectorAll('span').forEach((s, i) => {
-      const sb = s.getBoundingClientRect(), x = (sb.left - r.left + sb.width / 2) * dpr, mt = cx.measureText(s.textContent);
-      const fa = mt.fontBoundingBoxAscent || fs * .9, fd = mt.fontBoundingBoxDescent || fs * .22;
-      const y = (sb.top - r.top) * dpr + (sb.height * dpr - fa - fd) / 2 + fa;
-      if (i === 0) cx.fillStyle = '#f4f3f0';
-      else { const lg = cx.createLinearGradient(x - box.w / 2, 0, x + box.w / 2, 0); lg.addColorStop(0, '#ffd2a6'); lg.addColorStop(.4, '#ff8f5a'); lg.addColorStop(1, '#ff5e3a'); cx.fillStyle = lg; }
-      cx.fillText(s.textContent, x, y);
-    });
+    // a faint dot grid, so you can see each bubble bend the light behind the words
+    const step = 30 * dpr, cxm = box.x + box.w / 2, cym = box.y + box.h / 2;
+    for (let y = step / 2; y < Hh; y += step) for (let x = step / 2; x < W; x += step) {
+      const d = Math.hypot((x - cxm) / W, (y - cym) / Hh), a = Math.max(0, .26 - d * .3);
+      if (a > .01) { cx.fillStyle = `rgba(255,220,200,${a})`; cx.beginPath(); cx.arc(x, y, 1.1 * dpr, 0, 6.283); cx.fill(); }
+    }
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, off);
     gl.uniform2f(uR, W, Hh);
   }
 
-  // bubbles: [x, y] across the headline (0..1), size (of headline height), speed, phase
-  const seeds = [[.1, .22, .27, .7, 0], [.34, .8, .2, 1.1, 1.3], [.56, .1, .3, .6, 2.1], [.82, .78, .25, .9, 3.7], [.95, .15, .16, 1.3, 4.4], [.22, .5, .1, 1.6, 5.2], [.68, .55, .12, 1.4, .6], [.45, .45, .07, 1.9, 2.8]];
+  // bubbles live in the open space around the words: [x, y] across the hero (0..1), size, speed, phase
+  const seeds = [[.09, .3, .12, .7, 0], [.9, .22, .085, 1.1, 1.3], [.1, .8, .07, .6, 2.1], [.9, .74, .13, .9, 3.7], [.27, .12, .04, 1.3, 4.4], [.76, .9, .055, 1.6, 5.2], [.66, .1, .03, 1.4, .6], [.3, .92, .035, 1.9, 2.8]];
   const mouse = { x: -1e4, y: -1e4, tx: -1e4, ty: -1e4, r: 0, tr: 0 };
   hero.addEventListener('pointermove', e => { const r = hero.getBoundingClientRect(); mouse.tx = (e.clientX - r.left) * dpr; mouse.ty = (e.clientY - r.top) * dpr; mouse.tr = 1; if (mouse.x < -1e3) { mouse.x = mouse.tx; mouse.y = mouse.ty; } }, { passive: true });
   hero.addEventListener('pointerleave', () => { mouse.tr = 0; });
@@ -537,17 +582,17 @@ document.querySelectorAll('.reveal').forEach((el, i) => { el.style.transitionDel
   const arr = new Float32Array(36);
   function frame(ms) {
     const t = still ? 4 : ms / 1000;
-    const bh = box.h, mob = W / dpr < 700;
+    const bh = box.h, mob = W / dpr < 700, m = Math.min(W, Hh);
     seeds.forEach((s, i) => {
       const k = i * 4, wob = 1 + .05 * Math.sin(t * 1.7 + s[4] * 2);
-      arr[k] = box.x + box.w * (s[0] + .06 * Math.sin(t * .23 * s[3] + s[4]));
-      arr[k + 1] = box.y + bh * (s[1] + .22 * Math.cos(t * .31 * s[3] + s[4] * 1.7));
-      arr[k + 2] = mob && i > 4 ? 1 : bh * s[2] * (mob ? 1.2 : 1) * wob;
+      arr[k] = W * ((mob ? (s[0] < .5 ? s[0] - .1 : s[0] + .1) : s[0]) + .025 * Math.sin(t * .23 * s[3] + s[4]));
+      arr[k + 1] = Hh * (s[1] + .04 * Math.cos(t * .31 * s[3] + s[4] * 1.7));
+      arr[k + 2] = mob && i > 4 ? 1 : m * s[2] * (mob ? 1.15 : 1) * wob;
       if (mob && i > 4) arr[k] = -1e4;
     });
     mouse.x += (mouse.tx - mouse.x) * .12; mouse.y += (mouse.ty - mouse.y) * .12; mouse.r += (mouse.tr - mouse.r) * .08;
-    arr[32] = mouse.x; arr[33] = mouse.y; arr[34] = Math.max(1, bh * .17 * mouse.r);
-    gl.uniform4fv(uB, arr); gl.uniform1f(uK, bh * .09); gl.uniform1f(uT, t);
+    arr[32] = mouse.x; arr[33] = mouse.y; arr[34] = Math.max(1, m * .06 * mouse.r);
+    gl.uniform4fv(uB, arr); gl.uniform1f(uK, m * .03); gl.uniform1f(uT, t);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
 
