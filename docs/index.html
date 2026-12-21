@@ -639,6 +639,26 @@ document.querySelectorAll('.reveal').forEach((el, i) => { el.style.transitionDel
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
 
+  // a soft, quiet pop: a tiny falling tone plus a breath of air (made on the fly, no sound files)
+  let ac = null;
+  const popSound = () => {
+    try {
+      ac = ac || new (window.AudioContext || window.webkitAudioContext)();
+      if (ac.state === 'suspended') ac.resume();
+      const now = ac.currentTime, f = 620 + Math.random() * 180, out = ac.createGain();
+      out.gain.value = .5; out.connect(ac.destination);
+      const o = ac.createOscillator(), g = ac.createGain();
+      o.type = 'sine'; o.frequency.setValueAtTime(f, now); o.frequency.exponentialRampToValueAtTime(f * .35, now + .09);
+      g.gain.setValueAtTime(.0001, now); g.gain.exponentialRampToValueAtTime(.22, now + .004); g.gain.exponentialRampToValueAtTime(.0001, now + .12);
+      o.connect(g).connect(out); o.start(now); o.stop(now + .13);
+      const n = ac.createBuffer(1, Math.floor(ac.sampleRate * .03), ac.sampleRate), d = n.getChannelData(0);
+      for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, 3);
+      const src = ac.createBufferSource(), bp = ac.createBiquadFilter(), ng = ac.createGain();
+      src.buffer = n; bp.type = 'bandpass'; bp.frequency.value = 2400; bp.Q.value = 1.2; ng.gain.value = .12;
+      src.connect(bp).connect(ng).connect(out); src.start(now);
+    } catch (e) {}
+  };
+
   // click a bubble to pop it
   const hit = e => {
     if (still || e.target.closest('a, button, h1, p, nav')) return -1;
@@ -655,6 +675,7 @@ document.querySelectorAll('.reveal').forEach((el, i) => { el.style.transitionDel
     const i = hit(e); if (i < 0) return;
     const now = performance.now(), cx0 = arr[i * 4], cy0 = arr[i * 4 + 1], rr = arr[i * 4 + 2];
     life[i].pop = now; life[i].born = 0;
+    popSound(); if (navigator.vibrate) navigator.vibrate(8); // a tiny tap on phones that support it
     drops.length = 0;
     for (let j = 0; j < 6; j++) {
       const a = j / 6 * 6.283 + Math.random() * .8, sp = rr * (1.1 + Math.random() * .8);
