@@ -4,6 +4,9 @@ import React from 'react';
 import ReactDOM from 'react-dom/client';
 import App from './App';
 import './styles.css';
+import { startTheme } from './theme';
+
+startTheme();
 
 // When LocalHeart isn't in front, every animation stops, so it costs the
 // graphics chip nothing while you use other apps.

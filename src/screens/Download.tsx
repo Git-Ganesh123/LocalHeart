@@ -38,7 +38,7 @@ export function Download() {
     <section className="screen center" style={{ gap: 40 }}>
       <div className="ring-wrap">
         <svg className="progress-ring" width="300" height="300" viewBox="0 0 300 300" aria-hidden="true">
-          <circle cx="150" cy="150" r="140" fill="none" stroke="#1C1F26" strokeWidth="3" />
+          <circle cx="150" cy="150" r="140" fill="none" stroke="var(--line)" strokeWidth="3" />
           <circle cx="150" cy="150" r="140" fill="none" stroke={m.color} strokeWidth="3" strokeLinecap="round"
             strokeDasharray={C} strokeDashoffset={C * (1 - frac)} style={{ transition: 'stroke-dashoffset .4s' }} />
         </svg>
