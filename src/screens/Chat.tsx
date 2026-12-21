@@ -3,10 +3,12 @@ import { api } from '../api';
 import { Heart } from '../components/Heart';
 import { HeartHealth } from '../components/HeartHealth';
 import { Versus } from '../components/Versus';
-import { IconChevron, IconLock, IconStop, IconUp } from '../components/Icons';
+import { VoiceSheet, Wave } from '../components/Voice';
+import { IconChevron, IconClose, IconLock, IconMic, IconStop, IconUp } from '../components/Icons';
 import { Markdown } from '../components/Markdown';
 import { FunFact } from '../components/FunFact';
 import { useApp, type Turn } from '../store';
+import { sendSpoken, useVoice } from '../voice';
 
 const STARTERS: Record<string, string[]> = {
   friend: ["Explain black holes like I'm 8", 'Plan a picnic', 'Tell me a fun fact'],
@@ -32,18 +34,22 @@ export function HelpCard() {
   );
 }
 
-function Bot({ turn, color }: { turn: Turn; color: string }) {
+function Bot({ turn, color, at }: { turn: Turn; color: string; at: number }) {
   const [copied, setCopied] = useState(false);
+  const reading = useVoice((v) => v.speaking === at);
   if (turn.help) return <HelpCard />;
   return (
     <div className="msg-bot rise">
-      <Heart size={26} color={color} mode="still" />
+      <Heart size={26} color={color} mode={reading ? 'think' : 'still'} />
       <div className="body">
         <Markdown text={turn.text} />
         <div className="meta">
           {turn.meta && <span>{turn.meta}</span>}
           <button onClick={() => { navigator.clipboard.writeText(turn.text); setCopied(true); setTimeout(() => setCopied(false), 1500); }}>
             {copied ? 'Copied' : 'Copy'}
+          </button>
+          <button className={reading ? 'on' : ''} aria-pressed={reading} onClick={() => useVoice.getState().read(at, turn.text)}>
+            {reading ? 'Stop' : 'Listen'}
           </button>
         </div>
       </div>
@@ -61,6 +67,26 @@ export function Chat() {
   const [picking, setPicking] = useState(false);
   const rivals = models.filter((m) => m.id !== activeId && m.status === 'ready' && (!settings?.family || m.family));
   const rival = models.find((m) => m.id === vsId);
+  const mic = useVoice((v) => v.mic);
+
+  // Ready to talk as soon as the chat opens; never listening once it's left.
+  useEffect(() => {
+    const quiet = () => { useVoice.getState().cancel(); useVoice.getState().hush(); };
+    useVoice.getState().check();
+    const off = api.onVoiceStop(quiet);
+    return () => { off.then((f) => f()); quiet(); };
+  }, []);
+  // Esc closes the microphone, or stops the reading.
+  useEffect(() => {
+    const esc = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      const v = useVoice.getState();
+      if (v.mic !== 'off') v.cancel();
+      else v.hush();
+    };
+    window.addEventListener('keydown', esc);
+    return () => window.removeEventListener('keydown', esc);
+  }, []);
 
   useEffect(() => {
     end.current?.scrollIntoView({ block: 'end' });
@@ -68,7 +94,7 @@ export function Chat() {
 
   useEffect(() => {
     if (!busy) box.current?.focus();
-  }, [busy, activeId]);
+  }, [busy, activeId, mic]);
 
   // Start the engine while they type, so the first reply comes sooner.
   useEffect(() => {
@@ -92,6 +118,12 @@ export function Chat() {
     send(text);
     setText('');
   };
+  // With something already typed, add to it and let them send it themselves.
+  const talk = () => useVoice.getState().listen((said) => {
+    const typed = box.current?.value.trim();
+    if (typed || useApp.getState().busy) setText(typed ? `${typed} ${said}` : said);
+    else sendSpoken(said);
+  });
   const preset = settings?.tune.preset ?? 'friend';
   const empty = turns.length === 0 && !busy;
 
@@ -152,7 +184,7 @@ export function Chat() {
           )}
 
           {turns.map((t, i) =>
-            t.role === 'user' ? <div className="msg-user" key={i}>{t.text}</div> : <Bot key={i} turn={t} color={model.color} />,
+            t.role === 'user' ? <div className="msg-user" key={i}>{t.text}</div> : <Bot key={i} at={i} turn={t} color={model.color} />,
           )}
 
           {busy && busy !== 'streaming' && (
@@ -191,7 +223,8 @@ export function Chat() {
       </div>
 
       <div className="composer">
-        <div className="box">
+        <div className={`box ${mic !== 'off' ? 'hearing' : ''}`}>
+          {mic !== 'off' && <Wave />}
           <label className="sr" htmlFor="msg">Message</label>
           <textarea
             id="msg"
@@ -212,12 +245,21 @@ export function Chat() {
             }}
           />
           {busy ? (
-            <button className="send stop" aria-label="Stop" onClick={() => api.stop()}><IconStop /></button>
+            <button className="send stop" aria-label="Stop" onClick={() => { api.stop(); useVoice.getState().hush(); }}><IconStop /></button>
+          ) : mic !== 'off' ? (
+            <>
+              <button className="mic" aria-label="Cancel" onClick={() => useVoice.getState().cancel()}><IconClose /></button>
+              <button className="send" aria-label="Done talking" disabled={mic !== 'on'} onClick={() => useVoice.getState().finish()}><IconUp /></button>
+            </>
           ) : (
-            <button className="send" aria-label="Send" disabled={!text.trim()} onClick={submit}><IconUp /></button>
+            <>
+              <button className="mic" aria-label="Talk" onClick={talk}><IconMic /></button>
+              <button className="send" aria-label="Send" disabled={!text.trim()} onClick={submit}><IconUp /></button>
+            </>
           )}
         </div>
       </div>
+      <VoiceSheet />
     </section>
   );
 }

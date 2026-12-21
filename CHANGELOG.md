@@ -13,13 +13,21 @@ To release a new version:
 `npm run notes:check` (also run by CI and Release) fails if a step is missing.
 -->
 
-## 0.1.12 · 2026-12-21
+## 0.1.14 · 2026-12-21
 
 - **Quick Ask.** Press ⌥ Space on a Mac, or Ctrl Shift Space elsewhere, in any app. Ask, sum up, rewrite or fix copied text.
 - It uses your smallest brain, wakes it fast and lets it rest right after.
 - On a Mac, closing the window keeps LocalHeart in the Dock, so Quick Ask still works.
 - Change the shortcut or turn it off in Settings › Quick Ask.
 - An answer that finishes while you're in another app now shows right away.
+- Quitting while a brain is waking up no longer leaves it running.
+
+## 0.1.13 · 2026-12-21
+
+- **Talk to your AI.** Tap the microphone, say it, and hear the answer. Your voice never leaves your computer.
+- **Listen.** Any answer, read aloud in 31 languages.
+- Four voices to pick from in Settings › Voice.
+- Messages at the bottom no longer cover the chat box.
 
 ## 0.1.11 · 2026-12-21
 

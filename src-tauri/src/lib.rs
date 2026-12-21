@@ -15,6 +15,7 @@ mod settings;
 mod share;
 mod teach;
 mod vitals;
+mod voice;
 
 use catalog::{Model, Offer};
 use db::{Conversation, LocalModel, Message};
@@ -50,6 +51,7 @@ pub struct AppState {
     /// Set at start when the last run ended suddenly while the AI was loaded.
     crashed: AtomicBool,
     pub quick: quick::Quick,
+    voice: voice::Voice,
 }
 
 impl AppState {
@@ -560,6 +562,7 @@ async fn clear_all_data(
     }
     tokio::time::sleep(Duration::from_millis(500)).await;
     let _ = std::fs::remove_dir_all(state.data.join("models"));
+    let _ = state.voice.remove(&state.data).await;
     {
         let db = state.db();
         db::clear_chats(&db).map_err(err)?;
@@ -598,6 +601,76 @@ async fn check_update(state: State<'_, AppState>) -> Res<Option<String>> {
 fn newer(a: &str, b: &str) -> bool {
     let p = |v: &str| -> Vec<u32> { v.split('.').map(|x| x.parse().unwrap_or(0)).collect() };
     p(a) > p(b)
+}
+
+// ---------- voice ----------
+
+/// Processor threads for voice: enough to keep up, never the whole computer.
+fn voice_threads(state: &AppState) -> usize {
+    state.run_hw().threads.clamp(1, 4)
+}
+
+#[tauri::command]
+fn voice_status(state: State<'_, AppState>) -> voice::Status {
+    voice::status(&state.data)
+}
+
+/// Fetches what's needed to listen ("ears") or to speak ("mouth"), once.
+#[tauri::command]
+async fn voice_get(state: State<'_, AppState>, part: String, on_progress: Channel<f32>) -> Res<()> {
+    let kind = voice::Kind::parse(&part)?;
+    let last = std::sync::atomic::AtomicU32::new(u32::MAX);
+    state
+        .voice
+        .get(&state.http, &state.data, kind, |p| {
+            // Once per percent is plenty.
+            let pct = (p * 100.0) as u32;
+            if last.swap(pct, Ordering::Relaxed) != pct {
+                let _ = on_progress.send(p);
+            }
+        })
+        .await
+}
+
+#[tauri::command]
+async fn voice_remove(state: State<'_, AppState>) -> Res<()> {
+    state.voice.remove(&state.data).await
+}
+
+#[tauri::command]
+async fn listen_start(state: State<'_, AppState>, on_event: Channel<voice::Heard>) -> Res<()> {
+    state.voice.listen(on_event).await
+}
+
+/// Closes the microphone and gives back what was said.
+#[tauri::command]
+async fn listen_stop(state: State<'_, AppState>) -> Res<String> {
+    let threads = voice_threads(&state);
+    state.voice.finish(&state.data, threads).await
+}
+
+#[tauri::command]
+fn listen_cancel(state: State<'_, AppState>) {
+    state.voice.cancel();
+}
+
+/// Reads one sentence aloud, after any that are still playing.
+#[tauri::command]
+async fn speak(state: State<'_, AppState>, text: String, voice: u8) -> Res<()> {
+    let threads = voice_threads(&state);
+    state.voice.say(&state.data, &text, voice, threads).await
+}
+
+/// Comes back once everything has been said.
+#[tauri::command]
+async fn speak_done(state: State<'_, AppState>) -> Res<()> {
+    state.voice.said().await;
+    Ok(())
+}
+
+#[tauri::command]
+fn speak_stop(state: State<'_, AppState>) {
+    state.voice.quiet();
 }
 
 // ---------- file and storage ----------
@@ -749,6 +822,17 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_process::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
+        // Closing the window may only hide it. Either way, nothing keeps
+        // listening or talking behind it.
+        .on_window_event(|window, event| {
+            if window.label() == "main" && matches!(event, tauri::WindowEvent::CloseRequested { .. }) {
+                let _ = window.emit("voice-stop", ());
+                if let Some(state) = window.try_state::<AppState>() {
+                    state.voice.cancel();
+                    state.voice.quiet();
+                }
+            }
+        })
         .setup(|app| {
             let data = app.path().app_data_dir()?;
             std::fs::create_dir_all(&data)?;
@@ -763,6 +847,7 @@ pub fn run() {
                 let _ = db::set(&conn, "safe", &true);
             }
             teach::init(&conn)?;
+            voice::clean(&data);
             if db::get::<bool>(&conn, "offline").unwrap_or(false) {
                 net::OFFLINE.store(true, Ordering::Relaxed);
             }
@@ -782,6 +867,7 @@ pub fn run() {
                 power: Mutex::new(None),
                 crashed: AtomicBool::new(crashed),
                 quick: Default::default(),
+                voice: voice::Voice::default(),
             });
 
             // The Quick Ask shortcut. A desktop that can't offer one still gets the app.
@@ -916,6 +1002,15 @@ pub fn run() {
             quick::quick_copied,
             quick::quick_ask,
             quick::quick_continue,
+            voice_status,
+            voice_get,
+            voice_remove,
+            listen_start,
+            listen_stop,
+            listen_cancel,
+            speak,
+            speak_done,
+            speak_stop,
         ])
         .build(tauri::generate_context!())
         .expect("error while running LocalHeart")
@@ -928,7 +1023,8 @@ pub fn run() {
             // Quitting must never leave the AI holding memory in the background.
             if let tauri::RunEvent::Exit = event {
                 if let Some(state) = app.try_state::<AppState>() {
-                    engine::kill_pid(state.engine_pid.swap(0, Ordering::Relaxed));
+                    state.engine_pid.store(0, Ordering::Relaxed);
+                    engine::kill_pid(engine::LAUNCHED.swap(0, Ordering::Relaxed));
                     let _ = std::fs::remove_file(state.data.join("engine.pid"));
                 }
             }

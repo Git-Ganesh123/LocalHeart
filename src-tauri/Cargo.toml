@@ -1,6 +1,6 @@
 [package]
 name = "localheart"
-version = "0.1.12"
+version = "0.1.14"
 description = "Your own AI, on your computer."
 authors = ["Ganesh"]
 license = "MIT"
@@ -35,6 +35,9 @@ pdf-extract = "0.12.1"
 tauri-plugin-dialog = "2"
 base64 = "0.22"
 arboard = { version = "3", default-features = false }
+bzip2 = "0.6.1"
+whatlang = "0.18.0"
+rodio = { version = "0.23", default-features = false, features = ["playback"] }
 
 [profile.release]
 codegen-units = 1

@@ -9,7 +9,7 @@ import { IconClose, IconDown } from './Icons';
 const SITE = 'https://mylocalheart.com/';
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
+export function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
   useEffect(() => {
     const esc = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
     window.addEventListener('keydown', esc);

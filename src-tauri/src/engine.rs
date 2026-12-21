@@ -9,8 +9,13 @@ use futures_util::StreamExt;
 use serde::Deserialize;
 use std::io::Write;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU32, Ordering};
 use std::time::{Duration, Instant};
 use tokio::process::{Child, Command};
+
+/// The engine process from the moment it starts, even while it's still
+/// loading, so quitting can end it at any time. 0 when there is none.
+pub static LAUNCHED: AtomicU32 = AtomicU32::new(0);
 
 #[derive(Default)]
 pub struct Engine {
@@ -29,6 +34,7 @@ impl Engine {
     pub async fn stop(&mut self) {
         if let Some(mut c) = self.child.take() {
             let _ = c.kill().await;
+            LAUNCHED.store(0, Ordering::Relaxed);
         }
         self.model_id.clear();
     }
@@ -186,6 +192,7 @@ impl Engine {
         let child = cmd
             .spawn()
             .map_err(|_| "The AI engine couldn't start.".to_string())?;
+        LAUNCHED.store(child.id().unwrap_or(0), Ordering::Relaxed);
         #[cfg(unix)]
         if let Some(pid) = child.id() {
             let _ = std::process::Command::new("renice")

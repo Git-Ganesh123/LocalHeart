@@ -26,6 +26,29 @@ Turn on **Offline mode** (the wifi button) to block even that.
 
 </details>
 
+<details>
+<summary><b>Can I talk to it?</b></summary>
+<br>
+
+Yes. Tap the microphone in the chat. The first time, it fetches the voice files (about 340 MB). After that it works offline.
+
+It listens with [Whisper](https://github.com/openai/whisper) and speaks with [Supertonic 3](https://huggingface.co/Supertone/supertonic-3), both run by [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx).
+
+</details>
+
+<details>
+<summary><b>It can't hear me.</b></summary>
+<br>
+
+Allow LocalHeart to use the microphone:
+
+| | |
+| :-- | :-- |
+| macOS | System Settings → Privacy & Security → Microphone |
+| Windows | Settings → Privacy & security → Microphone |
+
+</details>
+
 <br>
 
 ### Quick Ask

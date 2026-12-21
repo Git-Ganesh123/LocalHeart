@@ -35,7 +35,7 @@ jobs:
         with:
           workspaces: src-tauri
       - if: matrix.platform == 'ubuntu-22.04'
-        run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf
+        run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev libasound2-dev patchelf
       - run: npm ci
       # Release notes come from CHANGELOG.md, the same file the app shows in
       # Settings > What's new. Stops here if this version has none.
@@ -71,6 +71,9 @@ jobs:
           releaseName: LocalHeart v__VERSION__
           releaseBody: ${{ steps.notes.outputs.body }}
           releaseDraft: false
+          # Stays a pre-release, so "latest" links keep serving the previous
+          # version until every installer is up (see the publish job).
+          prerelease: true
           # The four builds share one latest.json. Two finishing together can
           # race (v0.1.8 lost its Intel Mac this way), so try the upload again.
           retryAttempts: 3
@@ -100,3 +103,19 @@ jobs:
           done
           ls -la easy
           gh release upload "v$VERSION" easy/* --clobber --repo "$GITHUB_REPOSITORY"
+
+  # Only once all four builds are done: make this the "latest" release, which
+  # is what the website's download buttons and in-app updates follow.
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+      - name: Make it the latest release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          version=$(jq -r .version src-tauri/tauri.conf.json)
+          gh release edit "v$version" --prerelease=false --latest --repo "$GITHUB_REPOSITORY"

@@ -7,7 +7,7 @@
   },
   "forwardPorts": [6080],
   "portsAttributes": { "6080": { "label": "App window (password: vscode)" } },
-  "postCreateCommand": "sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libxdo-dev patchelf && npm install",
+  "postCreateCommand": "sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libxdo-dev libasound2-dev patchelf && npm install",
   "customizations": {
     "vscode": { "extensions": ["rust-lang.rust-analyzer", "tauri-apps.tauri-vscode"] }
   }
