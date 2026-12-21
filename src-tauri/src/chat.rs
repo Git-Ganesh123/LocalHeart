@@ -1,5 +1,6 @@
 //! One chat turn: build the prompt, wake the engine, stream the answer back.
 
+use crate::quick::{self, Ask};
 use crate::settings::{self, FAMILY_PRESETS};
 use crate::{db, engine, AppState};
 
@@ -23,6 +24,22 @@ pub struct SendRequest {
     /// Brain vs brain: answer this one question, keep no history, save nothing.
     #[serde(default)]
     pub ephemeral: bool,
+    /// Set only by Quick Ask.
+    #[serde(skip)]
+    pub quick: Option<Ask>,
+}
+
+impl SendRequest {
+    pub fn quick(text: String, ask: Ask) -> Self {
+        SendRequest {
+            conversation_id: None,
+            model_id: String::new(),
+            text,
+            retry: false,
+            ephemeral: true,
+            quick: Some(ask),
+        }
+    }
 }
 
 #[derive(Serialize, Clone)]
@@ -72,7 +89,17 @@ pub async fn send(
         tune.preset = "friend".into();
     }
 
-    let model = db::model(&state.db(), &req.model_id).ok_or("Pick a brain first.")?;
+    let quick = req.quick.as_ref();
+    let stopped = || match quick {
+        Some(q) => state.quick.is_over(q.turn),
+        None => state.stop.load(Ordering::Relaxed),
+    };
+
+    let model = match quick {
+        Some(_) => quick::brain(&state).await,
+        None => db::model(&state.db(), &req.model_id),
+    }
+    .ok_or("Pick a brain first.")?;
     if model.status != "ready" {
         return Err(format!("{} is still downloading.", model.name));
     }
@@ -86,7 +113,7 @@ pub async fn send(
         .unwrap_or_else(|| uuid::Uuid::new_v4().to_string());
     let title: String = text.chars().take(48).collect();
     let history = if req.ephemeral {
-        vec![]
+        quick.map(Ask::messages).unwrap_or_default()
     } else {
         let db = state.db();
         db::ensure_conversation(&db, &conv, &title, &model.id).map_err(|e| e.to_string())?;
@@ -165,15 +192,44 @@ pub async fn send(
 
     // Each brain gets the settings its makers recommend.
     let best = crate::catalog::best_for(model.catalog_id.as_deref(), &model.repo);
-    let p = tune.params_for(best.as_ref());
+    let mut p = tune.params_for(best.as_ref());
+    if let Some(q) = quick {
+        p.max_tokens = q.max_tokens(&text);
+        if let Some((temperature, repeat_penalty)) = q.steady() {
+            p.temperature = temperature;
+            p.repeat_penalty = repeat_penalty;
+        }
+    }
+    if let Some(q) = quick {
+        // Say so now, rather than after loading a brain that can't fit it.
+        let most = crate::catalog::safe_ctx(model.size, model.params, u32::MAX, &hw);
+        if most < q.needs(&text) {
+            return Err("That's a lot of text. Try a shorter piece.".into());
+        }
+    }
     let mut eng = state.engine.lock().await;
-    if eng.model_id != model.id {
+    if stopped() && quick.is_some() {
+        return Ok(conv);
+    }
+    let awake = eng.awake() == model.id;
+    if !awake {
         let _ = ch.send(ChatEvent::Phase {
             phase: "waking".into(),
             progress: None,
         });
     }
-    let port = eng.ensure(&bin, &model, p.ctx, &hw, &state.local).await?;
+    let port = match quick {
+        // Awake with room to spare: use it exactly as it is, no reload.
+        Some(q) if awake && eng.ctx >= q.needs(&text) => eng.port,
+        Some(q) => {
+            let ctx = quick::ctx_for(q.needs(&text));
+            eng.ensure(&bin, &model, ctx, &hw, &state.local).await?
+        }
+        None => eng.ensure(&bin, &model, p.ctx, &hw, &state.local).await?,
+    };
+    // Only Quick Ask woke this brain, so it can rest again soon.
+    eng.brief = quick.is_some() && (!awake || eng.brief);
+    eng.last_used = Some(Instant::now());
     state.guard_tripped.store(false, Ordering::Relaxed);
     state.set_engine_pid(eng.pid());
     // The engine may run with less chat memory than asked, to protect the computer.
@@ -182,10 +238,18 @@ pub async fn send(
     let max_tokens = p
         .max_tokens
         .min(ctx / 2)
-        .min(if eco { 400 } else { u32::MAX });
+        .min(match quick.map(|q| q.task) {
+            // Cutting a rewrite short would lose the end of the text.
+            Some(quick::Task::Rewrite | quick::Task::Fix) => u32::MAX,
+            _ if eco => 400,
+            _ => u32::MAX,
+        });
     // Roughly 3 characters a token; keep room for the reply and the instructions.
     let mut room = ctx.saturating_sub(max_tokens + 400) as usize * 3;
-    db::touch_model(&state.db(), &model.id);
+    // Quick Ask doesn't change which brain the chat opens with.
+    if quick.is_none() {
+        db::touch_model(&state.db(), &model.id);
+    }
     let _ = ch.send(ChatEvent::Phase {
         phase: "thinking".into(),
         progress: None,
@@ -194,14 +258,21 @@ pub async fn send(
     // The prompt: who to be, how long to answer, then the conversation.
     let mut system = settings::preset_prompt(&tune.preset).to_string();
     let line = tune.length_line();
-    if !line.is_empty() {
+    if let Some(q) = quick {
+        system = q.system().into();
+    } else if !line.is_empty() {
         system = format!("{system} {line}");
     }
     if family.enabled {
         system = format!("{}\n\n{system}", family.system_prompt());
     }
     // What they taught it: a note, memories, and matching bits of their files.
-    let about = crate::teach::about(&state.db());
+    // Not in Quick Ask, where it would only slow a tiny brain down.
+    let about = if quick.is_some() {
+        Default::default()
+    } else {
+        crate::teach::about(&state.db())
+    };
     let personal = crate::teach::prompt(&about);
     if !personal.is_empty() {
         system = format!("{system}\n\n{personal}");
@@ -223,7 +294,8 @@ pub async fn send(
             system = format!("{system}\n\n{notes}");
         }
     }
-    room = room.saturating_sub(system.len());
+    let text = quick.map_or(text.clone(), |q| q.prompt(&text));
+    room = room.saturating_sub(system.len() + text.len());
     let mut messages = vec![json!({"role": "system", "content": system})];
     let recent: Vec<_> = history
         .into_iter()
@@ -257,7 +329,9 @@ pub async fn send(
         "chat_template_kwargs": {"enable_thinking": false},
     });
 
-    state.stop.store(false, Ordering::Relaxed);
+    if quick.is_none() {
+        state.stop.store(false, Ordering::Relaxed);
+    }
     let resp = state
         .local
         .post(format!("http://127.0.0.1:{port}/v1/chat/completions"))
@@ -277,7 +351,7 @@ pub async fn send(
     let mut swapped = false;
 
     'outer: while let Some(chunk) = stream.next().await {
-        if state.stop.load(Ordering::Relaxed) {
+        if stopped() {
             break;
         }
         let Ok(chunk) = chunk else { break };

@@ -129,6 +129,12 @@ export type ChatEvent =
   | { kind: 'help' }
   | { kind: 'done'; meta: string };
 
+export type QuickTask = 'ask' | 'sum' | 'rewrite' | 'fix';
+export interface Said { role: 'user' | 'assistant'; text: string }
+export interface QuickInfo {
+  on: boolean; keys: string; options: string[]; problem: string | null; brain: { name: string; color: string } | null;
+}
+
 export const api = {
   hardware: () => invoke<Hardware>('get_hardware'),
   catalog: () => invoke<Offer[]>('get_catalog'),
@@ -176,6 +182,20 @@ export const api = {
   storage: () => invoke<Storage>('get_storage'),
   showDataFolder: () => invoke<void>('show_data_folder'),
   clearChats: (pin?: string) => invoke<void>('clear_chats', { pin }),
+  quickInfo: () => invoke<QuickInfo>('quick_info'),
+  setQuick: (on: boolean, keys: string) => invoke<void>('set_quick', { on, keys }),
+  quickOpen: () => invoke<void>('quick_open'),
+  quickClose: () => invoke<void>('quick_close'),
+  quickStop: () => invoke<void>('quick_stop'),
+  quickCopied: () => invoke<string>('quick_copied'),
+  quickAsk: (task: QuickTask, text: string, history: Said[], onEvent: (e: ChatEvent) => void) => {
+    const ch = new Channel<ChatEvent>();
+    ch.onmessage = onEvent;
+    return invoke<void>('quick_ask', { task, text, history, onEvent: ch });
+  },
+  quickContinue: (turns: Said[]) => invoke<void>('quick_continue', { turns }),
+  onQuickOpen: (fn: () => void) => listen('quick-open', fn),
+  onQuickContinue: (fn: (conv: string | null) => void) => listen<string | null>('quick-continue', (e) => fn(e.payload)),
   onMenu: (fn: (action: string) => void) => listen<string>('menu', (e) => fn(e.payload)),
   onProgress: (fn: (p: Progress) => void) => listen<Progress>('download', (e) => fn(e.payload)),
   onGuard: (fn: (msg: string) => void) => listen<string>('guard', (e) => fn(e.payload)),

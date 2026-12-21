@@ -10,6 +10,7 @@ mod export;
 mod hardware;
 mod menu;
 mod net;
+mod quick;
 mod settings;
 mod share;
 mod teach;
@@ -48,6 +49,7 @@ pub struct AppState {
     power: Mutex<Option<((bool, Option<u8>, bool), std::time::Instant)>>,
     /// Set at start when the last run ended suddenly while the AI was loaded.
     crashed: AtomicBool,
+    pub quick: quick::Quick,
 }
 
 impl AppState {
@@ -299,6 +301,7 @@ async fn warm_up(state: State<'_, AppState>, id: String) -> Res<()> {
     let hw = state.run_hw();
     let mut eng = state.engine.lock().await;
     eng.ensure(&bin, &m, ctx, &hw, &state.local).await?;
+    eng.brief = false;
     state.set_engine_pid(eng.pid());
     Ok(())
 }
@@ -542,7 +545,11 @@ fn remove_doc(state: State<'_, AppState>, id: i64) -> Res<()> {
 }
 
 #[tauri::command]
-async fn clear_all_data(state: State<'_, AppState>, pin: Option<String>) -> Res<()> {
+async fn clear_all_data(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    pin: Option<String>,
+) -> Res<()> {
     let f = state.family();
     if f.enabled && !f.check(pin.as_deref().unwrap_or("")) {
         return Err("That PIN isn't right.".into());
@@ -553,13 +560,16 @@ async fn clear_all_data(state: State<'_, AppState>, pin: Option<String>) -> Res<
     }
     tokio::time::sleep(Duration::from_millis(500)).await;
     let _ = std::fs::remove_dir_all(state.data.join("models"));
-    let db = state.db();
-    db::clear_chats(&db).map_err(err)?;
-    db.execute_batch(
-        "DELETE FROM models; DELETE FROM settings; DELETE FROM pieces; DELETE FROM docs;",
-    )
-    .map_err(err)?;
+    {
+        let db = state.db();
+        db::clear_chats(&db).map_err(err)?;
+        db.execute_batch(
+            "DELETE FROM models; DELETE FROM settings; DELETE FROM pieces; DELETE FROM docs;",
+        )
+        .map_err(err)?;
+    }
     net::OFFLINE.store(false, Ordering::Relaxed);
+    quick::apply(&app);
     Ok(())
 }
 
@@ -712,6 +722,29 @@ pub fn run() {
         .menu(menu::build)
         .on_menu_event(|app, e| menu::on_event(app, e.id().as_ref()));
     builder
+        .on_window_event(|window, event| {
+            use tauri::WindowEvent;
+            let app = window.app_handle();
+            match event {
+                WindowEvent::Focused(false) if window.label() == quick::LABEL => {
+                    quick::on_blur(app)
+                }
+                // On a Mac, closing the window leaves the app in the Dock, so
+                // Quick Ask keeps working. Cmd+Q quits.
+                #[cfg(target_os = "macos")]
+                WindowEvent::CloseRequested { api, .. }
+                    if window.label() == "main"
+                        && !window.is_fullscreen().unwrap_or(false)
+                        && quick::is_on(&app.state::<AppState>()) =>
+                {
+                    api.prevent_close();
+                    let _ = window.hide();
+                }
+                // The hidden pop-up must not keep a closed app running.
+                WindowEvent::Destroyed if window.label() == "main" => app.exit(0),
+                _ => {}
+            }
+        })
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_process::init())
@@ -748,7 +781,14 @@ pub fn run() {
                 guard_tripped: AtomicBool::new(false),
                 power: Mutex::new(None),
                 crashed: AtomicBool::new(crashed),
+                quick: Default::default(),
             });
+
+            // The Quick Ask shortcut. A desktop that can't offer one still gets the app.
+            let _ = app
+                .handle()
+                .plugin(tauri_plugin_global_shortcut::Builder::new().build());
+            quick::apply(app.handle());
 
             // Memory guard: if the computer runs short of memory while the AI is
             // loaded, stop the AI at once rather than let everything freeze.
@@ -811,6 +851,7 @@ pub fn run() {
                         600
                     };
                     if let Ok(mut eng) = state.engine.try_lock() {
+                        let limit = if eng.brief { limit.min(quick::REST_AFTER) } else { limit };
                         if eng
                             .last_used
                             .map(|t| t.elapsed() > Duration::from_secs(limit))
@@ -867,10 +908,23 @@ pub fn run() {
             get_storage,
             show_data_folder,
             clear_chats,
+            quick::quick_info,
+            quick::set_quick,
+            quick::quick_open,
+            quick::quick_close,
+            quick::quick_stop,
+            quick::quick_copied,
+            quick::quick_ask,
+            quick::quick_continue,
         ])
         .build(tauri::generate_context!())
         .expect("error while running LocalHeart")
         .run(|app, event| {
+            // A click on the Dock icon brings the window back.
+            #[cfg(target_os = "macos")]
+            if let tauri::RunEvent::Reopen { .. } = event {
+                quick::show_main(app);
+            }
             // Quitting must never leave the AI holding memory in the background.
             if let tauri::RunEvent::Exit = event {
                 if let Some(state) = app.try_state::<AppState>() {

@@ -13,6 +13,14 @@ To release a new version:
 `npm run notes:check` (also run by CI and Release) fails if a step is missing.
 -->
 
+## 0.1.12 · 2026-12-21
+
+- **Quick Ask.** Press ⌥ Space on a Mac, or Ctrl Shift Space elsewhere, in any app. Ask, sum up, rewrite or fix copied text.
+- It uses your smallest brain, wakes it fast and lets it rest right after.
+- On a Mac, closing the window keeps LocalHeart in the Dock, so Quick Ask still works.
+- Change the shortcut or turn it off in Settings › Quick Ask.
+- An answer that finishes while you're in another app now shows right away.
+
 ## 0.1.11 · 2026-12-21
 
 - **Sharper file answers.** Spreadsheets, link lists and Chinese text take far less space, and your AI sees more of each file. Add a file again to refresh it.

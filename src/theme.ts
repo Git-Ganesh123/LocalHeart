@@ -31,6 +31,9 @@ export function setTheme(t: Theme) {
   paint(t);
 }
 
+/** Draws the saved look again, in case another window changed it. */
+export const refreshTheme = () => paint(savedTheme());
+
 /** Call once, before the first paint, so there's no flash of the wrong look. */
 export function startTheme() {
   paint(savedTheme());

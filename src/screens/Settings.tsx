@@ -2,8 +2,8 @@ import { openUrl } from '@tauri-apps/plugin-opener';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import changelog from '../../CHANGELOG.md?raw';
 import { parseNotes } from '../../scripts/notes.mjs';
-import { REPO, SITE, checkUpdates } from '../actions';
-import { api, errorText, gb, type Storage } from '../api';
+import { api, errorText, gb, type QuickInfo, type Storage } from '../api';
+import { REPO, SITE, checkUpdates, keyLabel } from '../actions';
 import { useApp } from '../store';
 import { THEMES, savedTheme, setTheme, type Theme } from '../theme';
 
@@ -85,6 +85,41 @@ function WhatsNew({ version }: { version: string }) {
   );
 }
 
+function QuickAsk() {
+  const { say } = useApp();
+  const [q, setQ] = useState<QuickInfo | null>(null);
+  const load = () => api.quickInfo().then(setQ).catch(() => {});
+  useEffect(() => { load(); }, []);
+  if (!q) return null;
+  const save = async (on: boolean, keys: string) => {
+    setQ({ ...q, on, keys, problem: null });
+    try { await api.setQuick(on, keys); } catch (e) { say(errorText(e)); }
+    await load();
+  };
+  return (
+    <section className="set-group rise" style={{ animationDelay: '60ms' }}>
+      <h2 className="label">Quick Ask</h2>
+      <Row title="Ask from any app" hint="A small pop-up for questions, summaries and rewrites. Works while LocalHeart is open.">
+        <Switch on={q.on} label="Quick Ask" onClick={() => save(!q.on, q.keys)} />
+      </Row>
+      {q.on && (
+        <Row title="Shortcut" hint={q.problem ?? undefined}>
+          <div className="set-seg" role="group" aria-label="Shortcut">
+            {q.options.map((k) => (
+              <button key={k} className={q.keys === k ? 'on' : ''} aria-pressed={q.keys === k} onClick={() => save(true, k)}>{keyLabel(k)}</button>
+            ))}
+          </div>
+        </Row>
+      )}
+      {q.on && (
+        <Row title="Brain" hint={q.brain ? `${q.brain.name}. The one already awake, or your smallest.` : 'Get a brain first.'}>
+          <button className="ghost" onClick={() => api.quickOpen()}>Try it</button>
+        </Row>
+      )}
+    </section>
+  );
+}
+
 function General() {
   const { settings, hardware, refresh, say } = useApp();
   const [storage, setStorage] = useState<Storage | null>(null);
@@ -163,6 +198,8 @@ function General() {
           </div>
         )}
       </section>
+
+      <QuickAsk />
 
       <section className="set-group rise" style={{ animationDelay: '80ms' }}>
         <h2 className="label">Your computer</h2>

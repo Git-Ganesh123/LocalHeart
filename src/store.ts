@@ -89,6 +89,14 @@ export const useApp = create<State>((set, get) => ({
       }
     });
     api.onGuard((msg) => get().say(msg));
+    api.onQuickContinue(async (conv) => {
+      const { screen, models, busy } = get();
+      if (screen === 'welcome' || screen === 'scan') return;
+      if (!conv) return void (models.some((m) => m.status === 'ready') || get().go('pick'));
+      set({ conversations: await api.conversations() });
+      if (busy) get().say('Saved in Past chats.');
+      else await get().openConversation(conv);
+    });
     if (!get().hardware) api.hardware().then((hardware) => set({ hardware })).catch(() => {});
     const { settings, models } = get();
     if (settings?.crashed) get().say('Your computer stopped suddenly last time. Safe mode is now on, so the AI uses the processor only. You can change it in Tune.');

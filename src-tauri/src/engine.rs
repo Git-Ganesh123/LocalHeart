@@ -21,6 +21,8 @@ pub struct Engine {
     /// Processor threads it runs with (fewer in eco mode).
     pub threads: usize,
     pub last_used: Option<Instant>,
+    /// Woken only for Quick Ask, so it rests sooner.
+    pub brief: bool,
 }
 
 impl Engine {
@@ -34,6 +36,15 @@ impl Engine {
     pub async fn unload_if(&mut self, model_id: &str) {
         if self.model_id == model_id {
             self.stop().await;
+        }
+    }
+
+    /// The id of the brain in memory right now, or "" when none is.
+    pub fn awake(&mut self) -> String {
+        if self.alive() {
+            self.model_id.clone()
+        } else {
+            String::new()
         }
     }
 

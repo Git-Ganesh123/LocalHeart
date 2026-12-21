@@ -587,6 +587,8 @@ input[type='range'] { width: 100%; accent-color: var(--ember); height: 24px; mar
 
 /* App in the background: freeze all motion (no GPU work while you use other apps). */
 html.paused *, html.paused *::before, html.paused *::after { animation-play-state: paused !important; }
+/* Short one-time entrances still finish, or an answer that arrives meanwhile would stay invisible. */
+html.paused .rise, html.paused .fade, html.paused .msg-user, html.paused .toast { animation-play-state: running !important; }
 
 /* ---------- liquid glass touches (same family as the website) ----------
    Static highlights only: no new blur or animation, so no extra GPU work. */
@@ -633,7 +635,7 @@ html.paused *, html.paused *::before, html.paused *::after { animation-play-stat
 .set-ctl { flex: none; }
 .set-ctl .ghost { height: 38px; padding: 0 16px; font-size: 13px; }
 .set-switch { display: inline-flex; padding: 4px 0; }
-.set-switch .track { display: block; }
+.set-switch .track { display: block; width: 48px; }
 .set-switch.on .track { background: #3fb97a; }
 .set-switch.on .track i { transform: translateX(20px); }
 .set-danger { transition: background 0.2s, color 0.2s, border-color 0.2s, width 0.2s; }
@@ -657,3 +659,31 @@ html.paused *, html.paused *::before, html.paused *::after { animation-play-stat
 .set-swatch.light { background: #f6f5f2; }
 .set-swatch.space { background: radial-gradient(circle at 35% 35%, #c3b8ff, #5a43e0 60%, #070914); }
 .set-swatch.auto { background: linear-gradient(135deg, #0b0c0f 50%, #f6f5f2 50%); }
+
+/* ---------- quick ask: the pop-up window ---------- */
+html.quick, html.quick body { background: transparent; }
+.qa { height: 100%; padding: 16px 24px 32px; }
+.qa-card {
+  max-height: 100%; display: flex; flex-direction: column; overflow: hidden; border-radius: 24px;
+  border: 1px solid var(--line-2); background: var(--surface); box-shadow: 0 10px 24px rgba(var(--shade-rgb), 0.35);
+}
+.qa-card > * { flex-shrink: 0; }
+.qa-top { display: flex; align-items: flex-start; gap: 16px; padding: 14px 14px 14px 22px; }
+.qa-top .heart { margin-top: 10px; }
+.qa-top textarea {
+  flex: 1; min-width: 0; max-height: 140px; padding: 8px 0; resize: none; border: 0; outline: none; background: transparent;
+  font: inherit; font-size: 18px; line-height: 28px; color: var(--text); scrollbar-width: thin;
+}
+.qa-top textarea::placeholder { color: var(--faint); }
+.qa-none { flex: 1; font-size: 18px; line-height: 44px; }
+.qa-out { flex: 0 1 auto; min-height: 0; display: flex; flex-direction: column; gap: 12px; padding: 8px 24px 20px 64px; }
+.qa-out > * { flex-shrink: 0; }
+.qa-asked { font-size: 13px; color: var(--faint); overflow-wrap: anywhere; }
+.qa-note { font-size: 14px; color: var(--muted); }
+.qa-foot { display: flex; align-items: center; gap: 8px; padding: 12px 22px 14px; border-top: 1px solid var(--line); }
+.qa-foot .chip { height: 32px; padding: 0 14px; }
+.qa-foot .chip:disabled { opacity: 0.4; }
+.qa-gap { flex: 1; }
+.qa-hint { font-size: 12.5px; color: var(--faint); }
+.qa-foot .link + .link { margin-left: 12px; }
+.qa-copy { color: var(--glow); }

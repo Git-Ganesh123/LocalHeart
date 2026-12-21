@@ -28,6 +28,28 @@ Turn on **Offline mode** (the wifi button) to block even that.
 
 <br>
 
+### Quick Ask
+
+<details>
+<summary><b>How do I ask from another app?</b></summary>
+<br>
+
+Press **⌥ Space** on a Mac, or **Ctrl Shift Space** on Windows and Linux. Copy some text first to sum it up, rewrite it or fix its spelling. LocalHeart needs to be open.
+
+Change the shortcut in **Settings → Quick Ask**.
+
+</details>
+
+<details>
+<summary><b>The shortcut does nothing.</b></summary>
+<br>
+
+Another app may use it. Pick a different one in **Settings → Quick Ask**. Some Linux desktops (Wayland) block shortcuts in other apps.
+
+</details>
+
+<br>
+
 ### Speed and memory
 
 <details>
