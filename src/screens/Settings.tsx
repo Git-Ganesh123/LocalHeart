@@ -5,6 +5,7 @@ import { parseNotes } from '../../scripts/notes.mjs';
 import { REPO, SITE, checkUpdates } from '../actions';
 import { api, errorText, gb, type Storage } from '../api';
 import { useApp } from '../store';
+import { THEMES, savedTheme, setTheme, type Theme } from '../theme';
 
 export const RELEASES = parseNotes(changelog);
 
@@ -91,6 +92,7 @@ function General() {
   const [pin, setPin] = useState('');
   const [age, setAge] = useState(settings?.familyAge ?? '10to12');
   const [pinError, setPinError] = useState('');
+  const [theme, pickTheme] = useState<Theme>(savedTheme);
 
   useEffect(() => { api.storage().then(setStorage).catch(() => {}); }, []);
   if (!settings) return null;
@@ -118,6 +120,20 @@ function General() {
   return (
     <>
       <section className="set-group rise">
+        <h2 className="label">Appearance</h2>
+        <Row title="Theme" hint={theme === 'auto' ? 'Follows your computer: dark or light.' : undefined}>
+          <div className="set-seg" role="group" aria-label="Theme">
+            {THEMES.map(([id, text]) => (
+              <button key={id} className={theme === id ? 'on' : ''} aria-pressed={theme === id}
+                onClick={() => { setTheme(id); pickTheme(id); }}>
+                <i className={`set-swatch ${id}`} aria-hidden="true" />{text}
+              </button>
+            ))}
+          </div>
+        </Row>
+      </section>
+
+      <section className="set-group rise" style={{ animationDelay: '40ms' }}>
         <h2 className="label">Privacy</h2>
         <Row title="Offline mode" hint="Nothing leaves this computer. Search and downloads pause.">
           <Switch on={settings.offline} label="Offline mode" onClick={toggleOffline} />
@@ -148,7 +164,7 @@ function General() {
         )}
       </section>
 
-      <section className="set-group rise" style={{ animationDelay: '60ms' }}>
+      <section className="set-group rise" style={{ animationDelay: '80ms' }}>
         <h2 className="label">Your computer</h2>
         <Row title="Eco" hint="Cooler and quieter. Auto turns it on when on battery or hot.">
           <Modes value={settings.eco} label="Eco" onPick={async (m) => { await api.setEco(m); await refresh(); }} />
@@ -187,7 +203,7 @@ function General() {
         )}
       </section>
 
-      <section className="set-group rise" style={{ animationDelay: '180ms' }}>
+      <section className="set-group rise" style={{ animationDelay: '160ms' }}>
         <h2 className="label">About</h2>
         <Row title={`LocalHeart ${settings.version}`} hint="Free and open source. MIT licence.">
           <button className="ghost" onClick={checkUpdates}>Check for updates</button>

@@ -24,7 +24,7 @@ export const IconWifi = ({ off }: { off?: boolean }) => (
 export const IconArrow = () => <Svg size={18} sw={2}><path d="M5 12h14M13 6l6 6-6 6" /></Svg>;
 export const IconBack = () => <Svg size={18} sw={2}><path d="M19 12H5M11 6l-6 6 6 6" /></Svg>;
 export const IconUp = () => <Svg size={18} sw={2.2}><path d="M12 19V5M6 11l6-6 6 6" /></Svg>;
-export const IconStop = () => <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><rect width="14" height="14" rx="3" fill="#160A03" /></svg>;
+export const IconStop = () => <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><rect width="14" height="14" rx="3" fill="var(--on-ember)" /></svg>;
 export const IconDown = () => <Svg size={18} sw={2}><path d="M12 4v12M6 10l6 6 6-6M5 20h14" /></Svg>;
 export const IconSearch = () => <Svg size={18} sw={1.8}><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></Svg>;
 export const IconClose = () => <Svg size={16} sw={2}><path d="M6 6l12 12M18 6 6 18" /></Svg>;

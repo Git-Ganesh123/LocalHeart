@@ -13,6 +13,10 @@ To release a new version:
 `npm run notes:check` (also run by CI and Release) fails if a step is missing.
 -->
 
+## 0.1.10 · 2026-12-21
+
+- **Themes.** Dark, Light and Space, or Auto to follow your computer. Settings › Appearance.
+
 ## 0.1.9 · 2026-12-21
 
 - **Settings.** One calm place for privacy, your computer, storage and updates.
