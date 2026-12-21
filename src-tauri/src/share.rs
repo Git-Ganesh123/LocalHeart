@@ -96,6 +96,8 @@ pub fn decode(text: &str) -> Result<Share, String> {
 fn check(s: &Share) -> Result<(), &'static str> {
     let repo = Regex::new(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,95}/[A-Za-z0-9._-]{1,96}$").unwrap();
     let file = Regex::new(r"^[A-Za-z0-9._/-]{1,200}$").unwrap();
+    // An Ollama "file" is a tag, such as "latest" or "4b-it-q4_K_M".
+    let tag = Regex::new(r"^[A-Za-z0-9_][A-Za-z0-9._-]{0,127}$").unwrap();
     let color = Regex::new(r"^#[0-9A-Fa-f]{6}$").unwrap();
     if !matches!(s.source.as_str(), "hf" | "ollama") {
         return Err("unknown source");
@@ -103,11 +105,14 @@ fn check(s: &Share) -> Result<(), &'static str> {
     if !repo.is_match(&s.repo) || s.repo.contains("..") {
         return Err("repo");
     }
-    if s.source == "hf"
-        && (!file.is_match(&s.file)
-            || s.file.contains("..")
-            || !s.file.to_lowercase().ends_with(".gguf"))
-    {
+    let file_ok = if s.source == "ollama" {
+        tag.is_match(&s.file)
+    } else {
+        file.is_match(&s.file)
+            && !s.file.contains("..")
+            && s.file.to_lowercase().ends_with(".gguf")
+    };
+    if !file_ok {
         return Err("file");
     }
     if s.size == 0 || s.size > 400_000_000_000 || !(0.01..=1000.0).contains(&s.params) {
@@ -223,5 +228,74 @@ mod tests {
         s.repo = "someone/Cool-Model-GGUF".into();
         let back = to_model(&decode(&encode(&s)).unwrap(), &cat);
         assert!(!back.curated && !back.family);
+    }
+
+    fn sample() -> Share {
+        let m = &crate::catalog::bundled()[0];
+        from_model(m, &m.files[0], None)
+    }
+
+    #[test]
+    fn ollama_tags_are_checked() {
+        let with = |tag: &str| {
+            let mut s = sample();
+            s.source = "ollama".into();
+            s.repo = "library/llama3.2".into();
+            s.file = tag.into();
+            decode(&encode(&s)).is_ok()
+        };
+        for ok in ["latest", "3b", "4b-it-q4_K_M", "v1.5", &"a".repeat(128)] {
+            assert!(with(ok), "{ok}");
+        }
+        for bad in [
+            "",
+            "..",
+            "../../../v2/other/blobs/x",
+            "a/b",
+            "a?b",
+            "a b",
+            "latest\n",
+            &"a".repeat(129),
+        ] {
+            assert!(!with(bad), "{bad:?}");
+        }
+    }
+
+    /// The limits, checked right at their edges.
+    #[test]
+    fn sizes_and_names_stop_at_the_limit() {
+        let ok = |change: &dyn Fn(&mut Share)| {
+            let mut s = sample();
+            change(&mut s);
+            check(&s).is_ok()
+        };
+        assert!(ok(&|s| s.size = 1));
+        assert!(!ok(&|s| s.size = 0));
+        assert!(ok(&|s| s.size = 400_000_000_000));
+        assert!(!ok(&|s| s.size = 400_000_000_001));
+        assert!(ok(&|s| s.params = 0.01));
+        assert!(!ok(&|s| s.params = 0.009));
+        assert!(ok(&|s| s.params = 1000.0));
+        assert!(!ok(&|s| s.params = 1000.1));
+        assert!(!ok(&|s| s.name = " ".into()));
+        assert!(ok(&|s| s.name = "é".repeat(40)));
+        assert!(!ok(&|s| s.name = "é".repeat(41)));
+        assert!(ok(&|s| s.real = "é".repeat(80)));
+        assert!(!ok(&|s| s.real = "é".repeat(81)));
+        let tune = |creativity, length, memory, preset: usize| {
+            ok(&|s| {
+                s.tune = Some(Tune {
+                    creativity,
+                    length,
+                    memory,
+                    preset: "p".repeat(preset),
+                })
+            })
+        };
+        assert!(tune(4, 4, 4, 20));
+        assert!(!tune(5, 4, 4, 20));
+        assert!(!tune(4, 5, 4, 20));
+        assert!(!tune(4, 4, 5, 20));
+        assert!(!tune(4, 4, 4, 21));
     }
 }

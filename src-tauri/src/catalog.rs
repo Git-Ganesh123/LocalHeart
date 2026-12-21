@@ -679,6 +679,9 @@ mod tests {
             "Llama 3.2 1B"
         );
         assert_eq!(friendly("x/Llama-3.2-1B-Q8_0-GGUF"), "Llama 3.2 1B");
+        // Noise in the middle goes; the words around it stay whole and apart.
+        assert_eq!(friendly("x/Mistral-Q4_K_M-v2-GGUF"), "Mistral v2");
+        assert_eq!(friendly("x/Mistral-imatrix-Q4_K_M-v2"), "Mistral v2");
     }
 
     #[test]

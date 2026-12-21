@@ -136,6 +136,18 @@ pub fn model(c: &Connection, id: &str) -> Option<LocalModel> {
     .flatten()
 }
 
+/// The download of exactly this file, if there is one.
+pub fn find_model(c: &Connection, source: &str, repo: &str, file: &str) -> Option<LocalModel> {
+    c.query_row(
+        &format!("SELECT {MODEL_COLS} FROM models WHERE source=?1 AND repo=?2 AND file=?3"),
+        [source, repo, file],
+        row_model,
+    )
+    .optional()
+    .ok()
+    .flatten()
+}
+
 pub fn insert_model(c: &Connection, m: &LocalModel) -> rusqlite::Result<()> {
     c.execute(
         "INSERT OR REPLACE INTO models(id,catalog_id,name,real,source,repo,file,quant,size,sha256,url,path,
