@@ -570,7 +570,7 @@ document.querySelectorAll('.reveal').forEach((el, i) => { el.style.transitionDel
 
   const off = document.createElement('canvas'), cx = off.getContext('2d');
   let W = 0, Hh = 0, dpr = 1, box = null;
-  function paint() { // draw what sits behind the bubbles: night, a warm glow and a dot grid (the headline stays on top)
+  function paint() { // draw what sits behind the bubbles: night and a warm glow (the headline stays on top)
     const r = hero.getBoundingClientRect(); dpr = Math.min(devicePixelRatio || 1, 1.75);
     W = canvas.width = off.width = Math.round(r.width * dpr); Hh = canvas.height = off.height = Math.round(r.height * dpr);
     gl.viewport(0, 0, W, Hh);
@@ -580,12 +580,6 @@ document.querySelectorAll('.reveal').forEach((el, i) => { el.style.transitionDel
     const g = cx.createRadialGradient(box.x + box.w / 2, box.y + box.h * .62, 0, box.x + box.w / 2, box.y + box.h * .62, box.w * .55);
     g.addColorStop(0, 'rgba(255,122,61,.28)'); g.addColorStop(.5, 'rgba(255,90,40,.08)'); g.addColorStop(1, 'rgba(255,90,40,0)');
     cx.fillStyle = g; cx.fillRect(0, 0, W, Hh);
-    // a faint dot grid, so you can see each bubble bend the light behind the words
-    const step = 30 * dpr, cxm = box.x + box.w / 2, cym = box.y + box.h / 2;
-    for (let y = step / 2; y < Hh; y += step) for (let x = step / 2; x < W; x += step) {
-      const d = Math.hypot((x - cxm) / W, (y - cym) / Hh), a = Math.max(0, .26 - d * .3);
-      if (a > .01) { cx.fillStyle = `rgba(255,220,200,${a})`; cx.beginPath(); cx.arc(x, y, 1.1 * dpr, 0, 6.283); cx.fill(); }
-    }
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, off);
     gl.uniform2f(uR, W, Hh);
   }
