@@ -5,6 +5,8 @@ import { parseNotes } from '../../scripts/notes.mjs';
 import { REPO, SITE, checkUpdates } from '../actions';
 import { api, errorText, gb, type Storage } from '../api';
 import { useApp } from '../store';
+import { VOICES, useVoice, type Aloud } from '../voice';
+import { VoiceSheet } from '../components/Voice';
 import { THEMES, savedTheme, setTheme, type Theme } from '../theme';
 
 export const RELEASES = parseNotes(changelog);
@@ -82,6 +84,40 @@ function WhatsNew({ version }: { version: string }) {
       ))}
       <button className="link" onClick={() => openUrl(`${REPO}/releases`)}>All releases on GitHub</button>
     </div>
+  );
+}
+
+const ALOUD: [Aloud, string][] = [['talk', 'When I talk'], ['always', 'Always'], ['never', 'Never']];
+
+function VoiceGroup() {
+  const { status, aloud, voice, speaking, check, remove, setAloud, setVoice, hush } = useVoice();
+  useEffect(() => { check(); return hush; }, []);
+  const ready = status?.ears && status?.mouth;
+  return (
+    <section className="set-group rise" style={{ animationDelay: '80ms' }}>
+      <h2 className="label">Voice</h2>
+      <Row title="Read answers aloud">
+        <div className="set-seg" role="group" aria-label="Read answers aloud">
+          {ALOUD.map(([id, text]) => (
+            <button key={id} className={aloud === id ? 'on' : ''} aria-pressed={aloud === id} onClick={() => setAloud(id)}>{text}</button>
+          ))}
+        </div>
+      </Row>
+      <Row title="Voice" hint={status?.mouth ? 'Tap one to hear it.' : undefined}>
+        <div className="set-seg" role="group" aria-label="Voice">
+          {VOICES.map(([id, name]) => (
+            <button key={id} className={voice === id ? 'on' : ''} aria-pressed={voice === id} onClick={() => setVoice(id)}>
+              {name}{speaking === 'sample' && voice === id && <i className="set-playing" aria-hidden="true" />}
+            </button>
+          ))}
+        </div>
+      </Row>
+      <Row title="Talk and listen" hint={!status ? ' ' : status.used ? `Runs on this computer. ${gb(status.used)} GB.` : 'Runs on this computer. One download.'}>
+        {status && (ready
+          ? <Sure label="Remove" sure="Tap again to remove" onConfirm={remove} />
+          : <button className="ghost" onClick={() => useVoice.setState({ sheet: 'talk', problem: '' })}>Get</button>)}
+      </Row>
+    </section>
   );
 }
 
@@ -164,7 +200,9 @@ function General() {
         )}
       </section>
 
-      <section className="set-group rise" style={{ animationDelay: '80ms' }}>
+      <VoiceGroup />
+
+      <section className="set-group rise" style={{ animationDelay: '120ms' }}>
         <h2 className="label">Your computer</h2>
         <Row title="Eco" hint="Cooler and quieter. Auto turns it on when on battery or hot.">
           <Modes value={settings.eco} label="Eco" onPick={async (m) => { await api.setEco(m); await refresh(); }} />
@@ -178,7 +216,7 @@ function General() {
         </Row>
       </section>
 
-      <section className="set-group rise" style={{ animationDelay: '120ms' }}>
+      <section className="set-group rise" style={{ animationDelay: '160ms' }}>
         <h2 className="label">Storage</h2>
         <Row title="Brains" hint={storage ? `${gb(storage.brains)} GB · ${storage.count} ${storage.count === 1 ? 'brain' : 'brains'}` : ' '}>
           <button className="ghost" onClick={() => api.showDataFolder().catch((e) => say(errorText(e)))}>Show in folder</button>
@@ -203,7 +241,7 @@ function General() {
         )}
       </section>
 
-      <section className="set-group rise" style={{ animationDelay: '160ms' }}>
+      <section className="set-group rise" style={{ animationDelay: '200ms' }}>
         <h2 className="label">About</h2>
         <Row title={`LocalHeart ${settings.version}`} hint="Free and open source. MIT licence.">
           <button className="ghost" onClick={checkUpdates}>Check for updates</button>
@@ -235,6 +273,7 @@ export function Settings() {
         </header>
         {settingsTab === 'new' ? <WhatsNew version={settings?.version ?? ''} /> : <General />}
       </div>
+      <VoiceSheet />
     </div>
   );
 }
