@@ -96,6 +96,11 @@
 
   /* hero */
   .hero { position: relative; min-height: 100svh; display: grid; place-items: center; text-align: center; padding: 120px 24px 72px; overflow: hidden; }
+  .hero.over-bubble { cursor: pointer; }
+  .pop-ring { position: absolute; z-index: 0; border-radius: 50%; pointer-events: none; transform: translate(-50%, -50%);
+    border: 1px solid rgba(255,255,255,.4); box-shadow: 0 0 14px rgba(255,179,107,.22), inset 0 0 10px rgba(160,190,255,.12);
+    animation: popring .6s cubic-bezier(.2,.7,.3,1) forwards; }
+  @keyframes popring { from { opacity: .75; transform: translate(-50%, -50%) scale(.92); } to { opacity: 0; transform: translate(-50%, -50%) scale(1.5); } }
   #fx { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 0; }
   .hero-in { position: relative; z-index: 1; display: flex; flex-direction: column; align-items: center; gap: 28px; }
   .eyebrow { font-family: var(--mono); font-size: 12px; letter-spacing: .22em; color: var(--muted); text-transform: uppercase; }
@@ -514,10 +519,10 @@ document.querySelectorAll('.reveal').forEach((el, i) => { el.style.transitionDel
   const VS = 'attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}';
   const FS = `
   precision highp float;
-  uniform sampler2D T; uniform vec2 R; uniform vec4 B[9]; uniform float K, t;
+  uniform sampler2D T; uniform vec2 R; uniform vec4 B[16]; uniform float K, t;
   vec2 F(vec2 p){ // smooth-union of spheres: x = distance, y = blended radius
     float d=1e5, r=1.;
-    for(int i=0;i<9;i++){ float di=length(p-B[i].xy)-B[i].z;
+    for(int i=0;i<16;i++){ float di=length(p-B[i].xy)-B[i].z;
       float h=clamp(.5+.5*(di-d)/K,0.,1.); d=mix(di,d,h)-K*h*(1.-h); r=mix(B[i].z,r,h); }
     return vec2(d,r);
   }
@@ -592,22 +597,75 @@ document.querySelectorAll('.reveal').forEach((el, i) => { el.style.transitionDel
   hero.addEventListener('pointerleave', () => { mouse.tr = 0; });
 
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const arr = new Float32Array(36);
+  const arr = new Float32Array(64); // 8 bubbles, the one under your pointer, 7 droplets
+  const life = seeds.map(() => ({ pop: 0, born: 0, fx: 0, fy: 0 }));
+  const drops = [];
+  const ease = x => 1 - Math.pow(1 - x, 3);
+  const POP = 260, GAP = 500, ENTER = 2800;
+  const home = (s, t, mob) => [
+    W * ((mob ? (s[0] < .5 ? s[0] - .1 : s[0] + .1) : s[0]) + .025 * Math.sin(t * .23 * s[3] + s[4])),
+    Hh * (s[1] + .04 * Math.cos(t * .31 * s[3] + s[4] * 1.7)),
+  ];
   function frame(ms) {
     const t = still ? 4 : ms / 1000;
-    const bh = box.h, mob = W / dpr < 700, m = Math.min(W, Hh);
+    const mob = W / dpr < 700, m = Math.min(W, Hh);
     seeds.forEach((s, i) => {
-      const k = i * 4, wob = 1 + .05 * Math.sin(t * 1.7 + s[4] * 2);
-      arr[k] = W * ((mob ? (s[0] < .5 ? s[0] - .1 : s[0] + .1) : s[0]) + .025 * Math.sin(t * .23 * s[3] + s[4]));
-      arr[k + 1] = Hh * (s[1] + .04 * Math.cos(t * .31 * s[3] + s[4] * 1.7));
-      arr[k + 2] = mob && i > 4 ? 1 : m * s[2] * (mob ? 1.15 : 1) * wob;
-      if (mob && i > 4) arr[k] = -1e4;
+      const k = i * 4, L = life[i], wob = 1 + .05 * Math.sin(t * 1.7 + s[4] * 2);
+      let [x, y] = home(s, t, mob), r = m * s[2] * (mob ? 1.15 : 1) * wob;
+      if (L.pop) { // pop: a quick swell, then it's gone
+        const p = Math.min(1, (ms - L.pop) / POP);
+        r *= p < .35 ? 1 + .1 * (p / .35) : 1.1 * Math.pow(1 - (p - .35) / .65, 2);
+        if (ms - L.pop > POP + GAP) { // a new one drifts in from the nearest side
+          L.pop = 0; L.born = ms;
+          L.fx = (x < W / 2 ? -1 : 1) * (Math.min(x, W - x) + r * 1.6); L.fy = (Math.random() - .5) * Hh * .3;
+        }
+      } else if (L.born) {
+        const p = Math.min(1, (ms - L.born) / ENTER), e = ease(p);
+        x += L.fx * (1 - e); y += L.fy * (1 - e); r *= .55 + .45 * e;
+        if (p >= 1) L.born = 0;
+      }
+      if (mob && i > 4) { x = -1e4; r = 1; }
+      arr[k] = x; arr[k + 1] = y; arr[k + 2] = Math.max(1, r);
     });
     mouse.x += (mouse.tx - mouse.x) * .12; mouse.y += (mouse.ty - mouse.y) * .12; mouse.r += (mouse.tr - mouse.r) * .08;
     arr[32] = mouse.x; arr[33] = mouse.y; arr[34] = Math.max(1, m * .06 * mouse.r);
+    for (let j = 0; j < 7; j++) { // droplets drift out, slow down and fade away
+      const d = drops[j], k = 36 + j * 4;
+      if (!d || ms - d.t0 > d.life) { arr[k] = -1e4; arr[k + 1] = -1e4; arr[k + 2] = 1; continue; }
+      const p = (ms - d.t0) / d.life, sec = (ms - d.t0) / 1000, slow = (1 - Math.exp(-sec * 3.2)) / 3.2;
+      arr[k] = d.x + d.vx * slow; arr[k + 1] = d.y + d.vy * slow + 18 * dpr * sec * sec; arr[k + 2] = Math.max(1, d.r * Math.pow(1 - p, 1.4));
+    }
     gl.uniform4fv(uB, arr); gl.uniform1f(uK, m * .03); gl.uniform1f(uT, t);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
+
+  // click a bubble to pop it
+  const hit = e => {
+    if (still || e.target.closest('a, button, h1, p, nav')) return -1;
+    const r = hero.getBoundingClientRect(), x = (e.clientX - r.left) * dpr, y = (e.clientY - r.top) * dpr;
+    for (let i = 0; i < seeds.length; i++) {
+      const L = life[i];
+      if (L.pop || (L.born && performance.now() - L.born < ENTER * .5)) continue;
+      if (Math.hypot(x - arr[i * 4], y - arr[i * 4 + 1]) < arr[i * 4 + 2]) return i;
+    }
+    return -1;
+  };
+  hero.addEventListener('pointermove', e => hero.classList.toggle('over-bubble', hit(e) >= 0), { passive: true });
+  hero.addEventListener('click', e => {
+    const i = hit(e); if (i < 0) return;
+    const now = performance.now(), cx0 = arr[i * 4], cy0 = arr[i * 4 + 1], rr = arr[i * 4 + 2];
+    life[i].pop = now; life[i].born = 0;
+    drops.length = 0;
+    for (let j = 0; j < 6; j++) {
+      const a = j / 6 * 6.283 + Math.random() * .8, sp = rr * (1.1 + Math.random() * .8);
+      drops.push({ t0: now, life: 520 + Math.random() * 260, x: cx0 + Math.cos(a) * rr * .85, y: cy0 + Math.sin(a) * rr * .85, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, r: rr * (.06 + Math.random() * .05) });
+    }
+    const ring = document.createElement('span'), d = 2 * rr / dpr;
+    ring.className = 'pop-ring'; ring.style.cssText = `left:${cx0 / dpr}px;top:${cy0 / dpr}px;width:${d}px;height:${d}px`;
+    hero.appendChild(ring); ring.addEventListener('animationend', () => ring.remove());
+    hero.classList.remove('over-bubble');
+    start();
+  });
 
   let visible = true, raf = 0;
   const loop = ms => { frame(ms); raf = visible && !still ? requestAnimationFrame(loop) : 0; };
