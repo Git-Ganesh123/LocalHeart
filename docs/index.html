@@ -156,6 +156,11 @@
   .clip .pl, .clip.paused .pa { display: none; }
   .clip.paused .pl { display: block; }
   @media (hover: hover) { .clip:hover button { opacity: 1; } }
+  @media (min-width: 981px) { /* words beside their clip */
+    .duo { width: min(1240px, calc(100% - 64px)); display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2.3fr); gap: clamp(32px, 4vw, 64px); align-items: center; }
+    .duo .head { align-items: flex-start; text-align: start; margin: 0; }
+    .duo h2 { font-size: clamp(36px, 4.4vw, 58px); }
+  }
   .stats { display: flex; justify-content: center; flex-wrap: wrap; gap: 56px; margin-top: 64px; }
   .stat { text-align: center; }
   .stat b { display: block; font-size: 40px; font-weight: 600; letter-spacing: -.04em; }
@@ -323,7 +328,7 @@
 </section>
 
 <section>
-  <div class="wrap">
+  <div class="wrap duo">
     <div class="head reveal">
       <span class="kicker">Make it yours</span>
       <h2>One tap.<br><em>New personality.</em></h2>
