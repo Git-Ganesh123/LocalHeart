@@ -13,6 +13,13 @@ To release a new version:
 `npm run notes:check` (also run by CI and Release) fails if a step is missing.
 -->
 
+## 0.1.11 · 2026-12-21
+
+- **Sharper file answers.** Spreadsheets, link lists and Chinese text take far less space, and your AI sees more of each file. Add a file again to refresh it.
+- Two brains with similar names no longer replace each other.
+- Answers that end in "<" keep their last character.
+- Shared Ollama brains get the same name checks as the rest.
+
 ## 0.1.10 · 2026-12-21
 
 - **Themes.** Dark, Light and Space, or Auto to follow your computer. Settings › Appearance.

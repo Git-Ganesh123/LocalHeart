@@ -329,6 +329,10 @@ pub async fn send(
             }
         }
     }
+    // The answer may end in something held back, such as "1 <".
+    let tail = think.finish();
+    full.push_str(&tail);
+    pending.push_str(&tail);
     if state.guard_tripped.swap(false, Ordering::Relaxed) {
         eng.stop().await;
         drop(eng);
@@ -373,6 +377,16 @@ pub struct ThinkFilter {
 }
 
 impl ThinkFilter {
+    /// Call when the answer ends: gives back text held in case it was a tag.
+    pub fn finish(&mut self) -> String {
+        let held = std::mem::take(&mut self.hold);
+        if self.inside {
+            String::new()
+        } else {
+            held
+        }
+    }
+
     pub fn push(&mut self, s: &str) -> String {
         self.hold.push_str(s);
         let mut out = String::new();
@@ -443,6 +457,25 @@ mod tests {
             out.push_str(&f.push(p));
         }
         assert_eq!(out, "Hello <b>there</b>");
+    }
+
+    fn run(pieces: &[&str]) -> String {
+        let mut f = ThinkFilter::default();
+        let mut out: String = pieces.iter().map(|p| f.push(p)).collect();
+        out.push_str(&f.finish());
+        assert_eq!(f.finish(), "", "nothing is given back twice");
+        out
+    }
+
+    #[test]
+    fn keeps_an_ending_that_looks_like_a_tag() {
+        assert_eq!(run(&["Bitwise: 1 <"]), "Bitwise: 1 <");
+        assert_eq!(run(&["Bitwise: 1 ", "<"]), "Bitwise: 1 <");
+        assert_eq!(run(&["The tag is <th", "ink"]), "The tag is <think");
+        assert_eq!(run(&["Plain answer."]), "Plain answer.");
+        // Unfinished thinking stays hidden.
+        assert_eq!(run(&["Hi <think>secret </thi"]), "Hi ");
+        assert_eq!(run(&["<think>secret</think>1 <"]), "1 <");
     }
 }
 

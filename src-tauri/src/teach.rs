@@ -13,6 +13,8 @@ const NOTE_MAX: usize = 1200;
 const MEMORY_MAX: usize = 30;
 const FILE_MAX_BYTES: u64 = 30_000_000;
 const PIECE: usize = 900;
+/// Most words repeated from the end of one piece at the start of the next.
+const OVERLAP: usize = 20;
 
 #[derive(Serialize, Deserialize, Clone, Default)]
 #[serde(rename_all = "camelCase", default)]
@@ -165,8 +167,9 @@ pub fn pieces(text: &str) -> Vec<String> {
         if end >= words.len() {
             break;
         }
-        // Keep a little overlap so a sentence cut in two is still found.
-        start = end.saturating_sub(20).max(start + 1);
+        // Keep a little overlap so a sentence cut in two is still found. Never
+        // more than a quarter of the piece: long words mean few words a piece.
+        start = end - OVERLAP.min((end - start) / 4);
     }
     out
 }
@@ -286,6 +289,53 @@ mod tests {
         assert_eq!(docs(&c).len(), 1);
         remove(&c, docs(&c)[0].id).unwrap();
         assert!(search(&c, "school trip", 2000).is_empty());
+    }
+
+    /// Long words (CSV rows, links, Chinese) must not be stored many times over.
+    #[test]
+    fn pieces_overlap_only_a_little() {
+        let join = |n: usize, f: &dyn Fn(usize) -> String| {
+            (0..n).map(f).collect::<Vec<_>>().join(" ")
+        };
+        let csv = join(3000, &|i| {
+            format!("{i},2026-12-20,Customer-{i},Sydney,AU,{}.50,paid", i * 7)
+        });
+        let links = join(2000, &|i| {
+            format!("https://example.com/articles/2026/12/a-fairly-long-title-{i}?ref=home&page={i}")
+        });
+        let chinese = join(400, &|i| format!("{}{i}。", "这是一个很长的句子".repeat(4)));
+        let giant = join(5, &|i| format!("{i}{}", "x".repeat(2000)));
+        let prose = join(5000, &|i| format!("word{i}"));
+        for (name, text) in [
+            ("csv", csv),
+            ("links", links),
+            ("chinese", chinese),
+            ("giant words", giant),
+            ("prose", prose),
+        ] {
+            let parts = pieces(&text);
+            let stored: usize = parts.iter().map(String::len).sum();
+            assert!(
+                stored as f64 <= text.len() as f64 * 1.4,
+                "{name} is stored {:.1}x",
+                stored as f64 / text.len() as f64
+            );
+            // Nothing is skipped: each piece starts inside or right after the last.
+            let words: Vec<&str> = text.split(' ').collect();
+            let mut covered = 0;
+            for p in &parts {
+                let first = p.split(' ').next().unwrap();
+                let at = words.iter().position(|w| *w == first).unwrap();
+                assert!(at <= covered, "{name} skips words");
+                covered = at + p.split(' ').count();
+            }
+            assert_eq!(covered, words.len(), "{name} loses its end");
+        }
+        // Normal prose keeps the full overlap.
+        let prose = join(1000, &|i| format!("word{i}"));
+        let parts = pieces(&prose);
+        let tail: Vec<&str> = parts[0].split(' ').rev().take(OVERLAP).collect();
+        assert!(parts[1].starts_with(tail[OVERLAP - 1]));
     }
 
     /// Run with: LH_PDF=/path/file.pdf cargo test reads_pdf -- --ignored

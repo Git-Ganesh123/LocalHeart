@@ -49,6 +49,30 @@ fn safe(s: &str) -> String {
         .collect()
 }
 
+/// Tells apart names that look the same once `safe` has cleaned them.
+fn tag(source: &str, repo: &str, file: &str) -> String {
+    let hash = Sha256::digest(format!("{source}\n{repo}\n{file}"));
+    hex::encode(&hash[..6])
+}
+
+/// One id for each file at each source.
+fn model_id(source: &str, repo: &str, file: &str) -> String {
+    format!(
+        "{}-{}",
+        safe(&format!("{source}-{repo}-{file}")),
+        tag(source, repo, file)
+    )
+}
+
+/// Where a file is kept, inside the models folder.
+fn model_file(source: &str, repo: &str, file: &str) -> PathBuf {
+    let name = safe(file);
+    let name = name.strip_suffix(".gguf").unwrap_or(&name);
+    Path::new(&safe(source))
+        .join(safe(repo))
+        .join(format!("{name}-{}.gguf", tag(source, repo, file)))
+}
+
 pub fn part_path(m: &LocalModel) -> PathBuf {
     PathBuf::from(format!("{}.part", m.path))
 }
@@ -128,21 +152,22 @@ pub async fn start(app: AppHandle, req: Request) -> Result<LocalModel, String> {
     }
     let (url, size, sha) = resolve(&state.http, &req.model, &req.pick).await?;
 
-    let dir = state
-        .data
-        .join("models")
-        .join(&req.model.source)
-        .join(safe(&req.model.repo));
+    // A file we already know keeps its id and place, so it resumes or is
+    // replaced rather than showing up twice.
+    let (source, repo, file) = (&req.model.source, &req.model.repo, &req.pick.file);
+    let known = db::find_model(&state.db(), source, repo, file);
+    let (id, path) = match known {
+        Some(m) => (m.id, PathBuf::from(m.path)),
+        None => (
+            model_id(source, repo, file),
+            state
+                .data
+                .join("models")
+                .join(model_file(source, repo, file)),
+        ),
+    };
+    let dir = path.parent().unwrap_or(&state.data).to_path_buf();
     std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
-    let mut name = safe(&req.pick.file);
-    if !name.ends_with(".gguf") {
-        name.push_str(".gguf");
-    }
-    let path = dir.join(name);
-    let id = safe(&format!(
-        "{}-{}-{}",
-        req.model.source, req.model.repo, req.pick.file
-    ));
 
     let have = std::fs::metadata(format!("{}.part", path.display()))
         .map(|m| m.len())
@@ -427,4 +452,79 @@ pub fn sha256_file(p: &Path) -> std::io::Result<String> {
         h.update(&buf[..n]);
     }
     Ok(hex::encode(h.finalize()))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Different files must never share an id or a place on disk.
+    #[test]
+    fn lookalike_downloads_stay_apart() {
+        let pairs = [
+            (("bartowski/Qwen3-4B", "GGUF-Q4_K_M.gguf"), ("bartowski/Qwen3-4B-GGUF", "Q4_K_M.gguf")),
+            (("org_x/model", "f.gguf"), ("org/x_model", "f.gguf")),
+            (("aa/b", "b-aa.gguf"), ("aa/b-b", "aa.gguf")),
+            (("a/b", "q4/m.gguf"), ("a/b", "q4_m.gguf")),
+            (("a/b", "m"), ("a/b", "m.gguf")),
+        ];
+        for ((r1, f1), (r2, f2)) in pairs {
+            assert_ne!(model_id("hf", r1, f1), model_id("hf", r2, f2));
+            // Ignoring case, as Mac and Windows disks do.
+            let place = |r, f| model_file("hf", r, f).to_string_lossy().to_lowercase();
+            assert_ne!(place(r1, f1), place(r2, f2));
+        }
+        assert_ne!(model_id("hf", "a/b", "c"), model_id("ollama", "a/b", "c"));
+        // The same file always gets the same answer.
+        assert_eq!(model_id("hf", "a/b", "c"), model_id("hf", "a/b", "c"));
+    }
+
+    #[test]
+    fn files_stay_inside_the_models_folder() {
+        for file in ["m.gguf", "../../x.gguf", "/etc/x", "..", "a\\b"] {
+            let p = model_file("hf", "../up", file);
+            assert_eq!(p.components().count(), 3, "{}", p.display());
+            assert!(p
+                .components()
+                .all(|c| matches!(c, std::path::Component::Normal(_))));
+            assert!(p.to_string_lossy().ends_with(".gguf"));
+        }
+    }
+
+    /// Brains downloaded before ids changed are still recognised.
+    #[test]
+    fn older_downloads_keep_their_id() {
+        let dir = std::env::temp_dir().join(format!("lh-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&dir).unwrap();
+        {
+            let c = db::open(&dir.join("t.db")).unwrap();
+            let m = LocalModel {
+                id: "hf-org_x-f.gguf".into(),
+                catalog_id: None,
+                name: "X".into(),
+                real: "X".into(),
+                source: "hf".into(),
+                repo: "org/x".into(),
+                file: "f.gguf".into(),
+                quant: "Q4".into(),
+                size: 1,
+                sha256: None,
+                url: "https://huggingface.co/x".into(),
+                path: "/old/place/f.gguf".into(),
+                license: "MIT".into(),
+                color: "#FFFFFF".into(),
+                family: false,
+                params: 1.0,
+                status: "paused".into(),
+                done: 0,
+                last_used_at: None,
+            };
+            db::insert_model(&c, &m).unwrap();
+            let found = db::find_model(&c, "hf", "org/x", "f.gguf").unwrap();
+            assert_eq!((found.id, found.path), (m.id, m.path));
+            assert!(db::find_model(&c, "hf", "org_x", "f.gguf").is_none());
+            assert!(db::find_model(&c, "ollama", "org/x", "f.gguf").is_none());
+        }
+        let _ = std::fs::remove_dir_all(dir);
+    }
 }
