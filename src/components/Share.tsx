@@ -6,7 +6,7 @@ import { useApp } from '../store';
 import { Heart } from './Heart';
 import { IconClose, IconDown } from './Icons';
 
-const SITE = 'https://git-ganesh123.github.io/LocalHeart/';
+const SITE = 'https://mylocalheart.com/';
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {

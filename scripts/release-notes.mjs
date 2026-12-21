@@ -26,6 +26,6 @@ if (process.argv.includes('--check')) {
   console.log(`${notesFor(md, v)}
 
 ---
-Download the file for your computer below. First time opening it? See https://git-ganesh123.github.io/LocalHeart/#first-open
+Download the file for your computer below. First time opening it? See https://mylocalheart.com/#first-open
 All changes: https://github.com/Git-Ganesh123/localheart/blob/main/CHANGELOG.md`);
 }

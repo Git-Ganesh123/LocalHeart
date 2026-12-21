@@ -1,4 +1,4 @@
-<a href="https://git-ganesh123.github.io/LocalHeart/"><img src=".github/assets/hero.png" alt="LocalHeart. Your own AI. On your computer. Free, private, offline." width="100%"></a>
+<a href="https://mylocalheart.com/"><img src=".github/assets/hero.png" alt="LocalHeart. Your own AI. On your computer. Free, private, offline." width="100%"></a>
 
 <br>
 
@@ -112,14 +112,14 @@ More in [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Links
 
-[Website](https://git-ganesh123.github.io/LocalHeart/) &nbsp;·&nbsp; [What's new](CHANGELOG.md) &nbsp;·&nbsp; [FAQ](docs/FAQ.md) &nbsp;·&nbsp; [Discussions](https://github.com/Git-Ganesh123/localheart/discussions) &nbsp;·&nbsp; [Security](SECURITY.md)
+[Website](https://mylocalheart.com/) &nbsp;·&nbsp; [What's new](CHANGELOG.md) &nbsp;·&nbsp; [FAQ](docs/FAQ.md) &nbsp;·&nbsp; [Discussions](https://github.com/Git-Ganesh123/localheart/discussions) &nbsp;·&nbsp; [Security](SECURITY.md)
 
 <sub>A hobby project, so support isn't promised. The FAQ answers most things.</sub>
 
 <br>
 <br>
 
-<a href="https://git-ganesh123.github.io/LocalHeart/"><img src=".github/assets/footer.png" alt="Give your computer a heart." width="100%"></a>
+<a href="https://mylocalheart.com/"><img src=".github/assets/footer.png" alt="Give your computer a heart." width="100%"></a>
 
 <p align="center">
 <sub><a href="LICENSE">MIT</a> © Ganesh &nbsp;·&nbsp; Brains you download keep their own licences, shown before download.</sub>
