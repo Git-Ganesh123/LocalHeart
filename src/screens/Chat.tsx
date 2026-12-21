@@ -71,8 +71,10 @@ export function Chat() {
 
   // Ready to talk as soon as the chat opens; never listening once it's left.
   useEffect(() => {
+    const quiet = () => { useVoice.getState().cancel(); useVoice.getState().hush(); };
     useVoice.getState().check();
-    return () => { useVoice.getState().cancel(); useVoice.getState().hush(); };
+    const off = api.onVoiceStop(quiet);
+    return () => { off.then((f) => f()); quiet(); };
   }, []);
   // Esc closes the microphone, or stops the reading.
   useEffect(() => {

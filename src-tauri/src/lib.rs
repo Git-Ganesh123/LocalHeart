@@ -789,6 +789,17 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_process::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
+        // Closing the window may only hide it. Either way, nothing keeps
+        // listening or talking behind it.
+        .on_window_event(|window, event| {
+            if window.label() == "main" && matches!(event, tauri::WindowEvent::CloseRequested { .. }) {
+                let _ = window.emit("voice-stop", ());
+                if let Some(state) = window.try_state::<AppState>() {
+                    state.voice.cancel();
+                    state.voice.quiet();
+                }
+            }
+        })
         .setup(|app| {
             let data = app.path().app_data_dir()?;
             std::fs::create_dir_all(&data)?;

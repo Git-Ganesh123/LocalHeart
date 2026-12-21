@@ -13,7 +13,7 @@ To release a new version:
 `npm run notes:check` (also run by CI and Release) fails if a step is missing.
 -->
 
-## 0.1.12 · 2026-12-21
+## 0.1.13 · 2026-12-21
 
 - **Talk to your AI.** Tap the microphone, say it, and hear the answer. Your voice never leaves your computer.
 - **Listen.** Any answer, read aloud in 31 languages.

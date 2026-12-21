@@ -203,6 +203,7 @@ export const api = {
   speak: (text: string, voice: number) => invoke<void>('speak', { text, voice }),
   speakDone: () => invoke<void>('speak_done'),
   speakStop: () => invoke<void>('speak_stop'),
+  onVoiceStop: (fn: () => void) => listen('voice-stop', fn),
   onMenu: (fn: (action: string) => void) => listen<string>('menu', (e) => fn(e.payload)),
   onProgress: (fn: (p: Progress) => void) => listen<Progress>('download', (e) => fn(e.payload)),
   onGuard: (fn: (msg: string) => void) => listen<string>('guard', (e) => fn(e.payload)),
