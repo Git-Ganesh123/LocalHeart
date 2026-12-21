@@ -6,7 +6,7 @@ import { useApp } from './store';
 /** Everything the menu bar (Mac) and the keyboard shortcuts (all computers) can do.
  *  The ids match src-tauri/src/menu.rs. */
 export const ACTIONS = [
-  'new-chat', 'open-shared', 'export-chat', 'settings', 'about', 'whats-new', 'check-updates', 'website', 'report',
+  'new-chat', 'quick-ask', 'open-shared', 'export-chat', 'settings', 'about', 'whats-new', 'check-updates', 'website', 'report',
 ] as const;
 export type Action = (typeof ACTIONS)[number];
 
@@ -14,6 +14,13 @@ export const SITE = 'https://mylocalheart.com/';
 export const REPO = 'https://github.com/Git-Ganesh123/localheart';
 
 export const isMac = typeof navigator !== 'undefined' && /Mac/i.test(navigator.userAgent);
+
+/** "Alt+Space" as people see it on their keyboard. */
+export function keyLabel(keys: string) {
+  if (!isMac) return keys.replace(/\+/g, ' ');
+  const signs: Record<string, string> = { Alt: '⌥', Shift: '⇧', Ctrl: '⌃' };
+  return keys.split('+').map((k) => signs[k] ?? ` ${k}`).join('');
+}
 
 /** Shortcuts for Windows and Linux, which have no menu bar. On a Mac the menu bar owns them. */
 const KEYS: Record<string, Action> = { n: 'new-chat', o: 'open-shared', s: 'export-chat', ',': 'settings' };
@@ -65,6 +72,7 @@ export function run(action: string) {
       if (s.busy) return s.say('Wait for this answer to finish.');
       if (!s.models.some((m) => m.status === 'ready')) return s.go('pick');
       return void s.openConversation(null);
+    case 'quick-ask': return void api.quickOpen();
     case 'open-shared': return useApp.setState({ sheet: 'import', panel: null });
     case 'export-chat': return void exportChat();
     case 'settings': return s.openSettings('general');

@@ -9,6 +9,7 @@ use tauri::{AppHandle, Emitter, Runtime};
 /// Every action the menu can ask for. The interface handles exactly these.
 pub const ACTIONS: &[&str] = &[
     "new-chat",
+    "quick-ask",
     "open-shared",
     "export-chat",
     "settings",
@@ -46,6 +47,7 @@ pub fn build<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Menu<R>> {
 
     let file = SubmenuBuilder::new(app, "File")
         .item(&item("new-chat", "New Chat", Some("CmdOrCtrl+N"))?)
+        .item(&item("quick-ask", "Quick Ask", None)?)
         .item(&item("open-shared", "Open Shared Brain…", Some("CmdOrCtrl+O"))?)
         .separator()
         .item(&item("export-chat", "Save Chat As…", Some("CmdOrCtrl+S"))?)

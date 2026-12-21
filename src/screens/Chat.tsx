@@ -19,7 +19,7 @@ const STARTERS: Record<string, string[]> = {
   code: ['Write a Python to-do list', 'Explain what an API is', 'Fix this JavaScript bug'],
 };
 
-function HelpCard() {
+export function HelpCard() {
   return (
     <div className="help-card rise" role="alert">
       <b>It sounds like things are hard right now.</b>
