@@ -10,7 +10,7 @@ use base64::Engine;
 use regex::Regex;
 use serde::{Deserialize, Serialize};
 
-pub const LINK: &str = "https://git-ganesh123.github.io/LocalHeart/import.html#";
+pub const LINK: &str = "https://mylocalheart.com/import.html#";
 const PREFIX: &str = "lh1.";
 
 #[derive(Serialize, Deserialize, Clone, Debug)]

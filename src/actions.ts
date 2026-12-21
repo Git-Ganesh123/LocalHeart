@@ -10,7 +10,7 @@ export const ACTIONS = [
 ] as const;
 export type Action = (typeof ACTIONS)[number];
 
-export const SITE = 'https://git-ganesh123.github.io/LocalHeart/';
+export const SITE = 'https://mylocalheart.com/';
 export const REPO = 'https://github.com/Git-Ganesh123/localheart';
 
 export const isMac = typeof navigator !== 'undefined' && /Mac/i.test(navigator.userAgent);

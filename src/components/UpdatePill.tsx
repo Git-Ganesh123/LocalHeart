@@ -5,7 +5,7 @@ import { openUrl } from '@tauri-apps/plugin-opener';
 import { api } from '../api';
 import { useApp } from '../store';
 
-const PAGE = 'https://git-ganesh123.github.io/LocalHeart/';
+const PAGE = 'https://mylocalheart.com/';
 
 /** The version that ran last time (null on a first run), then remembers this one.
  *  Read once per launch, so it's right however often React asks. */
