@@ -18,12 +18,12 @@ case "$(uname -s)" in
       if command -v apt-get >/dev/null; then
         sudo apt-get update
         sudo apt-get install -y build-essential curl wget file pkg-config libssl-dev \
-          libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libxdo-dev patchelf
+          libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libxdo-dev libasound2-dev patchelf
       elif command -v dnf >/dev/null; then
-        sudo dnf install -y webkit2gtk4.1-devel openssl-devel curl wget file libappindicator-gtk3-devel librsvg2-devel libxdo-devel gcc gcc-c++ patchelf
+        sudo dnf install -y webkit2gtk4.1-devel openssl-devel curl wget file libappindicator-gtk3-devel librsvg2-devel libxdo-devel alsa-lib-devel gcc gcc-c++ patchelf
         sudo dnf group install -y "c-development" || true
       elif command -v pacman >/dev/null; then
-        sudo pacman -S --needed --noconfirm webkit2gtk-4.1 base-devel curl wget file openssl appmenu-gtk-module libappindicator-gtk3 librsvg xdotool patchelf
+        sudo pacman -S --needed --noconfirm webkit2gtk-4.1 base-devel curl wget file openssl appmenu-gtk-module libappindicator-gtk3 librsvg xdotool alsa-lib patchelf
       else
         say "Please install WebKitGTK 4.1 for your system: https://tauri.app/start/prerequisites/"
         exit 1

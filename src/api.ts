@@ -116,6 +116,16 @@ export interface Vitals {
 
 export interface Storage { brains: number; engine: number; other: number; count: number }
 
+/** Listening ("ears") and speaking ("mouth"): what is ready, and the megabytes still to fetch. */
+export interface VoiceStatus { ears: boolean; mouth: boolean; earsMb: number; mouthMb: number; toolsMb: number; used: number }
+export type VoicePart = 'ears' | 'mouth';
+export type Heard =
+  | { kind: 'level'; level: number }
+  | { kind: 'finished' }
+  | { kind: 'nothing' }
+  | { kind: 'blocked'; message: string }
+  | { kind: 'lost' };
+
 export interface Conversation { id: string; title: string; modelId: string | null; updatedAt: number }
 export interface Message { id: number; role: 'user' | 'assistant'; content: string; meta: string | null }
 
@@ -176,6 +186,23 @@ export const api = {
   storage: () => invoke<Storage>('get_storage'),
   showDataFolder: () => invoke<void>('show_data_folder'),
   clearChats: (pin?: string) => invoke<void>('clear_chats', { pin }),
+  voiceStatus: () => invoke<VoiceStatus>('voice_status'),
+  voiceGet: (part: VoicePart, onProgress: (p: number) => void) => {
+    const ch = new Channel<number>();
+    ch.onmessage = onProgress;
+    return invoke<void>('voice_get', { part, onProgress: ch });
+  },
+  voiceRemove: () => invoke<void>('voice_remove'),
+  listenStart: (onEvent: (e: Heard) => void) => {
+    const ch = new Channel<Heard>();
+    ch.onmessage = onEvent;
+    return invoke<void>('listen_start', { onEvent: ch });
+  },
+  listenStop: () => invoke<string>('listen_stop'),
+  listenCancel: () => invoke<void>('listen_cancel'),
+  speak: (text: string, voice: number) => invoke<void>('speak', { text, voice }),
+  speakDone: () => invoke<void>('speak_done'),
+  speakStop: () => invoke<void>('speak_stop'),
   onMenu: (fn: (action: string) => void) => listen<string>('menu', (e) => fn(e.payload)),
   onProgress: (fn: (p: Progress) => void) => listen<Progress>('download', (e) => fn(e.payload)),
   onGuard: (fn: (msg: string) => void) => listen<string>('guard', (e) => fn(e.payload)),
