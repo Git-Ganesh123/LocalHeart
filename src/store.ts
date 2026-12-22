@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import {
   api, errorText,
-  type Conversation, type Hardware, type LocalModel, type Looked, type Offer, type Progress, type Settings, type Tune,
+  type Conversation, type Hardware, type LocalModel, type Looked, type Offer, type Progress, type Settings, type Tune, type WebLeft,
 } from './api';
 
 export type Screen = 'welcome' | 'scan' | 'pick' | 'download' | 'chat' | 'learn' | 'settings';
@@ -36,6 +36,10 @@ interface State {
   settingsTab: SettingsTab;
   /** A sheet opened from the menu, over any screen. */
   sheet: null | 'import' | 'web';
+  /** Searches left on their own key, or null when it isn't known. */
+  webLeft: WebLeft | null;
+  /** The key was refused. */
+  webBad: boolean;
 
   go: (s: Screen) => void;
   boot: () => Promise<void>;
@@ -46,9 +50,14 @@ interface State {
   useModel: (id: string) => void;
   send: (text: string, retry?: boolean) => Promise<void>;
   retry: () => void;
+  /** Asks what is left on the search key. Between asks, it counts down by itself. */
+  checkLeft: (after?: Looked) => Promise<void>;
   openConversation: (id: string | null) => Promise<void>;
   saveTune: (t: Tune) => Promise<void>;
 }
+
+/** When the searches left were last asked for. */
+let leftAt = 0;
 
 export const useApp = create<State>((set, get) => ({
   screen: 'welcome',
@@ -70,6 +79,8 @@ export const useApp = create<State>((set, get) => ({
   toast: null,
   settingsTab: 'general',
   sheet: null,
+  webLeft: null,
+  webBad: false,
 
   go: (screen) => set({ screen, error: null, panel: null }),
 
@@ -148,6 +159,24 @@ export const useApp = create<State>((set, get) => ({
     });
   },
 
+  checkLeft: async (after) => {
+    const { settings, webLeft } = get();
+    const own = settings?.web.own;
+    if (!settings?.web.on || !own || settings.offline || settings.family) return set({ webLeft: null, webBad: false });
+    // Services limit how often they can be asked, so one good search just takes one off.
+    if (after && after.by === own && webLeft && !webLeft.counted && webLeft.left > 0 && Date.now() - leftAt < 120_000)
+      return set({ webLeft: { ...webLeft, left: webLeft.left - 1 } });
+    if (!after && webLeft && !webLeft.counted && Date.now() - leftAt < 15_000) return;
+    leftAt = Date.now();
+    try {
+      const left = await api.webLeft();
+      // No answer this time: keep the last count, which is about right.
+      if (get().settings?.web.own === own) set((s) => ({ webLeft: left ?? s.webLeft, webBad: false }));
+    } catch {
+      set({ webLeft: null, webBad: true });
+    }
+  },
+
   retry: () => {
     const { turns, busy } = get();
     const last = turns[turns.length - 1];
@@ -175,6 +204,7 @@ export const useApp = create<State>((set, get) => ({
             break;
           case 'web':
             web = e.web;
+            get().checkLeft(e.web);
             break;
           case 'token':
             reply += e.text;

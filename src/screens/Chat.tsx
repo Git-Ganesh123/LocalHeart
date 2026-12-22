@@ -7,7 +7,7 @@ import { VoiceSheet, Wave } from '../components/Voice';
 import { IconChevron, IconClose, IconGlobe, IconLock, IconMic, IconStop, IconUp } from '../components/Icons';
 import { Markdown } from '../components/Markdown';
 import { FunFact } from '../components/FunFact';
-import { Sources, WebButton, toggleWeb, useWeb } from '../components/Web';
+import { Sources, WebButton, WebLeftLine, toggleWeb, useWeb } from '../components/Web';
 import { ageOfMine } from '../age';
 import { useApp, type Turn } from '../store';
 import { sendSpoken, useVoice } from '../voice';
@@ -266,12 +266,13 @@ export function Chat() {
             </>
           ) : (
             <>
-              <WebButton busy={!!busy} />
+              <WebButton busy={!!busy} name={empty && !text} />
               <button className="mic" aria-label="Talk" onClick={talk}><IconMic /></button>
               <button className="send" aria-label="Send" disabled={!text.trim()} onClick={submit}><IconUp /></button>
             </>
           )}
         </div>
+        <WebLeftLine />
       </div>
       <VoiceSheet />
     </section>

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Heart } from '../components/Heart';
-import { IconArrow, IconBack, IconClose } from '../components/Icons';
+import { IconArrow, IconBack, IconClose, IconGlobe } from '../components/Icons';
 import { useApp } from '../store';
 
 /* ---------- a tiny next-word model to play with ---------- */
@@ -223,9 +223,29 @@ function Versus() {
   );
 }
 
-type Slide = { title: string; line: string; keys?: [string, string][]; viz: ReactNode; time?: number };
+const PAGES = ['news site', 'encyclopedia', 'official page'];
 
-const SLIDES: Slide[] = [
+function Web() {
+  const [on, setOn] = useState(true);
+  return (
+    <div className="viz lweb">
+      <p className="lweb-ask">Who won last night?</p>
+      <div className={`lweb-pages ${on ? '' : 'out'}`} key={String(on)}>
+        <IconGlobe />
+        {PAGES.map((p, i) => <span key={p} style={{ animationDelay: `${0.3 + i * 0.25}s` }}>{p}</span>)}
+      </div>
+      <p className={`lweb-say ${on ? 'good' : ''}`}>{on ? 'The home team, 3 to 1. [1]' : 'I only know things up to last year.'}</p>
+      <div className="seg" role="group" aria-label="Search the web">
+        <button className={on ? '' : 'on'} aria-pressed={!on} onClick={() => setOn(false)}>From memory</button>
+        <button className={on ? 'on' : ''} aria-pressed={on} onClick={() => setOn(true)}>With the web</button>
+      </div>
+    </div>
+  );
+}
+
+type Slide = { title: string; line: string; keys?: [string, string][]; viz: ReactNode; time?: number; act?: [string, () => void]; noFamily?: boolean };
+
+const ALL: Slide[] = [
   { title: 'How your AI thinks', line: 'A few short slides. Play with the sliders as you go.', viz: <div className="viz center"><Heart size={170} ripple /></div> },
   { title: 'It reads in tokens', line: 'Text is cut into small pieces. About 3 tokens make 2 words.', keys: [['token', 'a piece of a word']], viz: <Tokens /> },
   { title: 'Then it guesses the next one', line: 'It scores every possible next token, picks one, and repeats. Very fast.', keys: [['prediction', 'one token at a time']], viz: <NextWord /> },
@@ -236,13 +256,16 @@ const SLIDES: Slide[] = [
   { title: 'Context window', line: 'It only sees the latest part of the chat. Older messages slide out of view.', keys: [['context', 'Memory in Tune']], viz: <Context /> },
   { title: 'Parameters and size', line: 'A model is billions of numbers. Rounding them (quantising) makes the file smaller, a little less sharp.', keys: [['parameters', '8B = 8 billion'], ['Q4, Q6', 'how much it’s rounded']], viz: <Size />, time: 11 },
   { title: 'Memory and speed', line: 'The whole model sits in memory while you chat. LocalHeart keeps room for your other apps.', keys: [['RAM', 'your computer’s memory'], ['words/s', 'reply speed']], viz: <MemorySpeed /> },
-  { title: 'It can be wrong', line: 'It predicts likely words. It doesn’t look things up. Check anything important.', keys: [['hallucination', 'a confident mistake']], viz: <Wrong /> },
+  { title: 'It can be wrong', line: 'It predicts likely words. By itself, it doesn’t look things up. Check anything important.', keys: [['hallucination', 'a confident mistake']], viz: <Wrong /> },
+  { title: 'Search the web', line: 'Turn it on, and any brain can read fresh pages before it answers. Only your question goes out.', keys: [['the globe', 'in the sidebar'], ['one key', 'works with every brain']], viz: <Web />, time: 11, act: ['Set it up', () => useApp.setState({ sheet: 'web' })], noFamily: true },
   { title: 'Brain vs brain', line: 'Ask two brains the same question, then pick the better answer. They take turns, so only one sits in memory.', keys: [['Compare', 'top of any chat'], ['one at a time', 'keeps your computer smooth']], viz: <Versus /> },
   { title: 'You’re ready', line: 'Every setting you just saw lives in Tune, in plain words.', viz: <div className="viz center"><Heart size={150} mode="think" /></div> },
 ];
 
 export function Learn() {
-  const { go, models } = useApp();
+  const { go, models, sheet } = useApp();
+  const family = useApp((s) => s.settings?.family);
+  const SLIDES = useMemo(() => ALL.filter((x) => !family || !x.noFamily), [family]);
   const [i, setI] = useState(0);
   const [playing, setPlaying] = useState(true);
   const s = SLIDES[i];
@@ -250,20 +273,21 @@ export function Learn() {
   const ms = (s.time ?? 8) * 1000;
 
   useEffect(() => {
-    if (!playing || last) return;
+    if (!playing || last || sheet) return;
     const id = setTimeout(() => setI((n) => n + 1), ms);
     return () => clearTimeout(id);
-  }, [i, playing, last, ms]);
+  }, [i, playing, last, ms, sheet]);
 
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
+      if (useApp.getState().sheet) return;
       if (e.key === 'ArrowRight') { setPlaying(false); setI((n) => Math.min(n + 1, SLIDES.length - 1)); }
       if (e.key === 'ArrowLeft') { setPlaying(false); setI((n) => Math.max(n - 1, 0)); }
       if (e.key === 'Escape') go('chat');
     };
     window.addEventListener('keydown', key);
     return () => window.removeEventListener('keydown', key);
-  }, [go]);
+  }, [go, SLIDES.length]);
 
   const hasModel = models.some((m) => m.status === 'ready');
 
@@ -293,6 +317,7 @@ export function Learn() {
               {s.keys.map(([k, v]) => <span key={k} className="key"><b className="mono">{k}</b>{v}</span>)}
             </div>
           )}
+          {s.act && <div className="acts"><button className="ghost" onClick={() => { setPlaying(false); s.act![1](); }}>{s.act[0]}</button></div>}
           {last && (
             <div className="acts">
               <button className="btn" onClick={() => go(hasModel ? 'chat' : 'pick')}>{hasModel ? 'Start chatting' : 'Pick a brain'} <IconArrow /></button>

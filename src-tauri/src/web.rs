@@ -21,6 +21,11 @@ const QUERY_MAX: usize = 380;
 /// Most web text a brain is given: more only makes it slower to start.
 const TEXT_MAX: usize = 4000;
 const RESULTS: usize = 5;
+/// Parallel gives $5 a month, and its fast search is $1 for 1,000.
+const PARALLEL_FREE: u64 = 5000;
+/// Keenable's free searches each month, and the price of one, for when it doesn't say.
+const KEENABLE_FREE: u64 = 100_000;
+const KEENABLE_PRICE: f64 = 0.004;
 const PATIENCE: Duration = Duration::from_secs(12);
 /// Wikipedia asks apps to say who they are and where to find them.
 const AGENT: &str = concat!(
@@ -37,6 +42,28 @@ pub struct Setup {
     pub on: bool,
     /// The person's own search key, kept in the local database.
     pub key: Option<String>,
+    /// Whose key it is. Keys added before 0.1.17 are told apart by how they start.
+    service: Option<Service>,
+    /// Parallel can't say what is left, so searches are counted here: the
+    /// month ("2026-12") and how many went out in it.
+    month: String,
+    used: u64,
+    /// They chose to go past Parallel's free amount, which their card pays for.
+    paid: bool,
+}
+
+impl Setup {
+    fn own(&self) -> Option<(Service, &str)> {
+        let key = self.key.as_deref()?;
+        Some((self.service.or_else(|| Service::of(key))?, key))
+    }
+
+    /// Stopped before a card is charged.
+    fn held(&self) -> bool {
+        !self.paid
+            && self.used >= PARALLEL_FREE
+            && matches!(self.own(), Some((Service::Parallel, _)))
+    }
 }
 
 /// What the interface sees. The key itself never goes back to it.
@@ -56,7 +83,7 @@ pub fn status(c: &rusqlite::Connection) -> Status {
     let s = setup(c);
     Status {
         on: s.on,
-        own: s.key.as_deref().and_then(Service::of).map(Service::name),
+        own: s.own().map(|(service, _)| service.name()),
     }
 }
 
@@ -72,17 +99,119 @@ pub fn set_web(state: State<'_, AppState>, on: bool) -> Result<(), String> {
 
 /// Adds the person's own key, or removes it when empty.
 #[tauri::command]
-pub fn set_web_key(state: State<'_, AppState>, key: String) -> Result<(), String> {
+pub fn set_web_key(
+    state: State<'_, AppState>,
+    service: Option<Service>,
+    key: String,
+) -> Result<(), String> {
     let key = key.trim();
-    if !key.is_empty() && Service::of(key).is_none() {
-        return Err("That doesn't look like a Tavily or Keenable key.".into());
-    }
+    let service = if key.is_empty() {
+        None
+    } else {
+        Some(Service::check(service, key)?)
+    };
     let db = state.db();
+    // The month's count stays, so adding the same key again doesn't start it over.
     let s = Setup {
-        key: (!key.is_empty()).then(|| key.to_string()),
+        key: service.map(|_| key.to_string()),
+        service,
+        paid: false,
         ..setup(&db)
     };
     db::set(&db, "web", &s).map_err(|e| e.to_string())
+}
+
+/// Goes past Parallel's free amount, or stops there again.
+#[tauri::command]
+pub fn set_web_paid(state: State<'_, AppState>, paid: bool) -> Result<(), String> {
+    let db = state.db();
+    let s = Setup { paid, ..setup(&db) };
+    db::set(&db, "web", &s).map_err(|e| e.to_string())
+}
+
+/// The setup for one search. Counts it first when it goes to Parallel.
+pub fn start(c: &rusqlite::Connection) -> Setup {
+    let mut s = this_month(c);
+    if matches!(s.own(), Some((Service::Parallel, _))) && !s.held() {
+        s.used += 1;
+        // If the count can't be kept, don't risk their card.
+        if db::set(c, "web", &s).is_err() {
+            s.key = None;
+        }
+        // This one is allowed, even when it is the last.
+        s.used -= 1;
+    }
+    s
+}
+
+fn this_month(c: &rusqlite::Connection) -> Setup {
+    let mut s = setup(c);
+    let now: String = c
+        .query_row("SELECT strftime('%Y-%m','now')", [], |r| r.get(0))
+        .unwrap_or_default();
+    // A clock set back must not hand out the free amount again.
+    if now > s.month {
+        s.month = now;
+        s.used = 0;
+    }
+    s
+}
+
+// ---------- searches left ----------
+
+/// How many searches the person's own key has left.
+#[derive(Serialize, Debug, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct Left {
+    left: u64,
+    total: u64,
+    /// Counted on this computer, because the service doesn't say.
+    counted: bool,
+    /// Going past the free amount, by choice.
+    paid: bool,
+    /// Searches past the free amount this month.
+    over: u64,
+}
+
+/// Nothing when there is no key, web search is off, or the service didn't say:
+/// better no number than a wrong one. Fails only when the key is refused.
+#[tauri::command]
+pub async fn web_left(state: State<'_, AppState>) -> Result<Option<Left>, String> {
+    let s = this_month(&state.db());
+    if !s.on || state.family().enabled {
+        return Ok(None);
+    }
+    let Some((service, key)) = s.own() else {
+        return Ok(None);
+    };
+    let Some(req) = service.balance(&state.http, key) else {
+        return Ok(Some(Left {
+            left: PARALLEL_FREE.saturating_sub(s.used),
+            total: PARALLEL_FREE,
+            counted: true,
+            paid: s.paid,
+            over: s.used.saturating_sub(PARALLEL_FREE),
+        }));
+    };
+    match ask(req).await {
+        Ok(v) => Ok(service.left(&v)),
+        Err(Failed::Key) => Err(refused(service.name())),
+        Err(_) => Ok(None),
+    }
+}
+
+fn refused(name: &str) -> String {
+    format!("Your {name} key didn't work. Check it in Settings.")
+}
+
+/// Money comes as {"amount": 0.004}, or as plain text or a number.
+fn money(v: &Value) -> Option<f64> {
+    let n = match v {
+        Value::Object(o) => return o.get("amount").and_then(money),
+        Value::String(s) => s.parse().ok()?,
+        v => v.as_f64()?,
+    };
+    n.is_finite().then_some(n)
 }
 
 // ---------- the question ----------
@@ -171,21 +300,32 @@ fn tidy(s: &str) -> String {
 
 const WIKIPEDIA: &str = "Wikipedia";
 
-#[derive(Clone, Copy, PartialEq, Debug)]
-enum Service {
+#[derive(Serialize, Deserialize, Clone, Copy, PartialEq, Debug)]
+pub enum Service {
     Tavily,
     Keenable,
+    Parallel,
 }
 
 impl Service {
-    /// Whose key this is, by how it starts.
+    /// Whose key this is, by how it starts. Parallel's have no known start.
     fn of(key: &str) -> Option<Self> {
-        let plain = key.len() < 200 && key.chars().all(|c| c.is_ascii_graphic());
         match key {
-            _ if !plain => None,
             k if k.starts_with("tvly-") => Some(Service::Tavily),
             k if k.starts_with("keen_") => Some(Service::Keenable),
             _ => None,
+        }
+    }
+
+    /// The service this key really belongs to, or why it can't be right.
+    fn check(picked: Option<Self>, key: &str) -> Result<Self, String> {
+        let plain = (8..200).contains(&key.len()) && key.chars().all(|c| c.is_ascii_graphic());
+        match Self::of(key).or(picked.filter(|p| *p == Service::Parallel)) {
+            Some(s) if plain => Ok(s),
+            _ => Err(format!(
+                "That doesn't look like a {} key.",
+                picked.map_or("search", Service::name)
+            )),
         }
     }
 
@@ -193,6 +333,7 @@ impl Service {
         match self {
             Service::Tavily => "Tavily",
             Service::Keenable => "Keenable",
+            Service::Parallel => "Parallel",
         }
     }
 
@@ -210,7 +351,67 @@ impl Service {
                 .json(&json!({
                     "query": q, "search_depth": "basic", "max_results": RESULTS,
                 })),
+            // Its cheapest good mode: PARALLEL_FREE counts on this price.
+            Service::Parallel => http
+                .post("https://api.parallel.ai/v1/search")
+                .header("x-api-key", key)
+                .json(&json!({
+                    "objective": q, "search_queries": [keywords(q)], "mode": "fast",
+                    "max_chars_total": 6000, "advanced_settings": {"max_results": RESULTS},
+                })),
         }
+    }
+
+    /// Asks what is left. Parallel tells only its own website.
+    fn balance(self, http: &reqwest::Client, key: &str) -> Option<reqwest::RequestBuilder> {
+        match self {
+            Service::Keenable => Some(
+                http.get("https://api.keenable.ai/v1/billing")
+                    .header("X-API-Key", key),
+            ),
+            Service::Tavily => Some(http.get("https://api.tavily.com/usage").bearer_auth(key)),
+            Service::Parallel => None,
+        }
+    }
+
+    fn left(self, v: &Value) -> Option<Left> {
+        let (left, total) = match self {
+            // Says it in dollars, free searches included.
+            Service::Keenable => {
+                let dollars = money(&v["account"]["balance"]["available"])?;
+                let price = v["prices"]
+                    .as_array()
+                    .and_then(|a| a.iter().find(|p| p["sku"] == "search.pro"))
+                    .and_then(|p| money(&p["unit_price"]))
+                    .filter(|p| *p > 0.0)
+                    .unwrap_or(KEENABLE_PRICE);
+                let left = (dollars / price + 1e-6).max(0.0) as u64;
+                (left, left.max(KEENABLE_FREE))
+            }
+            // The key and the plan each have a limit, and the nearest one counts.
+            Service::Tavily => {
+                let room = |part: &Value, used: &str, limit: &str| {
+                    let total = part[limit].as_u64()?;
+                    Some((total.saturating_sub(part[used].as_u64()?), total))
+                };
+                let key = room(&v["key"], "usage", "limit");
+                let plan = room(&v["account"], "plan_usage", "plan_limit").map(|(l, t)| {
+                    // Pay as you go is on top, for those who turned it on at Tavily.
+                    let (pl, pt) =
+                        room(&v["account"], "paygo_usage", "paygo_limit").unwrap_or((0, 0));
+                    (l + pl, t + pt)
+                });
+                key.into_iter().chain(plan).min_by_key(|(l, _)| *l)?
+            }
+            Service::Parallel => return None,
+        };
+        Some(Left {
+            left,
+            total,
+            counted: false,
+            paid: false,
+            over: 0,
+        })
     }
 }
 
@@ -254,14 +455,16 @@ pub struct Looked {
 /// says so.
 pub async fn look(http: &reqwest::Client, setup: &Setup, q: &str) -> (Looked, Vec<Hit>) {
     let mut note = None;
-    let own = setup.key.as_deref();
-    if let Some((service, key)) = own.and_then(|k| Some((Service::of(k)?, k))) {
+    let own = setup.own();
+    if setup.held() {
+        note = Some("This month's free Parallel searches are used up.".into());
+    } else if let Some((service, key)) = own {
         let name = service.name();
         match ask(service.request(http, q, key)).await.map(|v| hits(&v)) {
             Ok(found) if !found.is_empty() => return looked(q, name, found, None),
             Ok(_) => {}
             Err(Failed::Key) => {
-                note = Some(format!("Your {name} key didn't work. Check it in Settings."));
+                note = Some(refused(name));
             }
             Err(Failed::Limit) => {
                 note = Some(format!("Your {name} key is out of searches for now."));
@@ -313,11 +516,18 @@ async fn ask(req: reqwest::RequestBuilder) -> Result<Value, Failed> {
         .unwrap_or(Err(Failed::Other))
 }
 
-/// Tavily calls the text "content", Keenable "snippet".
+/// Tavily calls the text "content", Keenable "snippet", and Parallel gives a
+/// list of "excerpts".
 fn hits(v: &Value) -> Vec<Hit> {
     let list = v["results"].as_array().map(Vec::as_slice).unwrap_or(&[]);
     list.iter()
-        .filter_map(|r| hit(&r["title"], &r["url"], r["content"].as_str().or(r["snippet"].as_str())))
+        .filter_map(|r| {
+            let parts = r["excerpts"].as_array().map(|a| {
+                a.iter().filter_map(Value::as_str).collect::<Vec<_>>().join(" ")
+            });
+            let text = r["content"].as_str().or(r["snippet"].as_str());
+            hit(&r["title"], &r["url"], text.or(parts.as_deref()))
+        })
         .take(RESULTS)
         .collect()
 }
@@ -354,14 +564,17 @@ fn bossy(text: &str) -> bool {
     .is_match(text)
 }
 
-fn wikipedia(http: &reqwest::Client, q: &str) -> reqwest::RequestBuilder {
-    // Its search wants the words that matter, not a whole sentence.
+/// The words that matter, for searches that don't take a whole sentence.
+fn keywords(q: &str) -> String {
     let words: Vec<&str> = q
         .split(|c: char| !c.is_alphanumeric())
         .filter(|w| !w.is_empty() && !teach::SKIP.contains(&w.to_lowercase().as_str()))
         .take(8)
         .collect();
-    let q = if words.is_empty() { q.to_string() } else { words.join(" ") };
+    if words.is_empty() { q.to_string() } else { words.join(" ") }
+}
+
+fn wikipedia(http: &reqwest::Client, q: &str) -> reqwest::RequestBuilder {
     let mut url = reqwest::Url::parse("https://en.wikipedia.org/w/api.php").expect("a link");
     url.query_pairs_mut()
         .extend_pairs([
@@ -377,7 +590,7 @@ fn wikipedia(http: &reqwest::Client, q: &str) -> reqwest::RequestBuilder {
             ("exlimit", "3"),
             ("exchars", "1200"),
         ])
-        .append_pair("gsrsearch", &q);
+        .append_pair("gsrsearch", &keywords(q));
     http.get(url).header("User-Agent", AGENT)
 }
 
@@ -511,6 +724,8 @@ mod tests {
         assert_eq!(h[1].title, "example.com");
         let k = json!({"results": [{"title": "K", "url": "https://k.com/", "snippet": "Hi"}]});
         assert_eq!(hits(&k)[0].text, "Hi");
+        let p = json!({"results": [{"title": null, "url": "https://p.com/", "publish_date": null, "excerpts": ["One", "two"]}]});
+        assert_eq!(hits(&p)[0].text, "One two");
         assert!(hits(&json!({"error": "no"})).is_empty());
 
         let w = json!({"query": {"pages": [
@@ -563,10 +778,83 @@ mod tests {
 
     #[test]
     fn knows_whose_key_it_is() {
-        assert_eq!(Service::of("tvly-abc"), Some(Service::Tavily));
-        assert_eq!(Service::of("keen_abc"), Some(Service::Keenable));
-        assert_eq!(Service::of("sk-abc"), None);
-        assert_eq!(Service::of("tvly-a b"), None);
+        use Service::*;
+        assert_eq!(Service::check(Some(Tavily), "tvly-abcdef"), Ok(Tavily));
+        // Pasted under the wrong name, it still goes to the right place.
+        assert_eq!(Service::check(Some(Parallel), "keen_abcdef"), Ok(Keenable));
+        assert_eq!(Service::check(Some(Parallel), "abcdefgh123"), Ok(Parallel));
+        assert!(Service::check(Some(Keenable), "abcdefgh123").is_err());
+        assert!(Service::check(None, "abcdefgh123").is_err());
+        assert!(Service::check(Some(Parallel), "two words here").is_err());
+        // Keys saved by 0.1.16 had no name beside them.
+        let old: Setup = serde_json::from_str(r#"{"on":true,"key":"keen_abc"}"#).unwrap();
+        assert_eq!(old.own(), Some((Keenable, "keen_abc")));
+    }
+
+    #[test]
+    fn reads_what_is_left() {
+        let left = |s: Service, v: Value| s.left(&v).map(|l| (l.left, l.total));
+        let k = |available: Value| {
+            json!({"object": "billing",
+                "prices": [{"sku": "search.realtime", "unit_price": {"amount": 1}},
+                           {"sku": "search.pro", "unit_price": {"amount": 0.004, "currency": "usd"}}],
+                "account": {"balance": {"available": available}}})
+        };
+        let usd = |n: f64| json!({"amount": n, "currency": "usd"});
+        assert_eq!(left(Service::Keenable, k(usd(399.996))), Some((99_999, 100_000)));
+        assert_eq!(left(Service::Keenable, k(usd(800.0))), Some((200_000, 200_000)));
+        assert_eq!(left(Service::Keenable, k(usd(-2.0))), Some((0, 100_000)));
+        assert_eq!(left(Service::Keenable, k(json!("4.00"))), Some((1000, 100_000)));
+        assert_eq!(left(Service::Keenable, json!({"account": null})), None);
+
+        let t = |key: Value, paygo: u64| {
+            json!({"key": {"usage": 150, "limit": key},
+                "account": {"plan_usage": 400, "plan_limit": 1000, "paygo_usage": 0, "paygo_limit": paygo}})
+        };
+        assert_eq!(left(Service::Tavily, t(json!(null), 0)), Some((600, 1000)));
+        assert_eq!(left(Service::Tavily, t(json!(200), 0)), Some((50, 200)));
+        assert_eq!(left(Service::Tavily, t(json!(null), 100)), Some((700, 1100)));
+        assert_eq!(left(Service::Tavily, json!({"detail": "odd"})), None);
+    }
+
+    #[test]
+    fn stops_before_a_card_is_charged() {
+        let c = rusqlite::Connection::open_in_memory().unwrap();
+        c.execute("CREATE TABLE settings(key TEXT PRIMARY KEY, value TEXT)", [])
+            .unwrap();
+        let mut s = Setup {
+            on: true,
+            key: Some("abcdefgh123".into()),
+            service: Some(Service::Parallel),
+            ..Default::default()
+        };
+        db::set(&c, "web", &s).unwrap();
+        assert!(!start(&c).held());
+        s = setup(&c);
+        assert_eq!((s.used, s.month.len()), (1, 7));
+
+        // The last free one goes out, and the next doesn't.
+        s.used = PARALLEL_FREE - 1;
+        db::set(&c, "web", &s).unwrap();
+        assert!(!start(&c).held());
+        assert!(start(&c).held() && start(&c).held());
+        assert_eq!(setup(&c).used, PARALLEL_FREE);
+
+        // Unless they say so, or a new month starts.
+        s = Setup { paid: true, ..setup(&c) };
+        db::set(&c, "web", &s).unwrap();
+        assert!(!start(&c).held());
+        assert_eq!(setup(&c).used, PARALLEL_FREE + 1);
+        s = Setup { paid: false, month: "2020-01".into(), ..setup(&c) };
+        db::set(&c, "web", &s).unwrap();
+        assert!(!start(&c).held());
+        assert_eq!(setup(&c).used, 1);
+
+        // Other services keep their own count.
+        s = Setup { service: Some(Service::Tavily), ..setup(&c) };
+        db::set(&c, "web", &s).unwrap();
+        start(&c);
+        assert_eq!(setup(&c).used, 1);
     }
 
     #[test]
@@ -576,6 +864,9 @@ mod tests {
             wikipedia(&http, "Who is it?"),
             Service::Keenable.request(&http, "q", "keen_x"),
             Service::Tavily.request(&http, "q", "tvly-x"),
+            Service::Parallel.request(&http, "q", "x"),
+            Service::Keenable.balance(&http, "keen_x").unwrap(),
+            Service::Tavily.balance(&http, "tvly-x").unwrap(),
         ] {
             let r = r.build().unwrap();
             assert!(net::host_allowed(r.url()), "{}", r.url());
@@ -583,11 +874,17 @@ mod tests {
     }
 
     /// Really searches. Run with: cargo test really_looks -- --ignored --nocapture
-    /// Uses Wikipedia, or your own key: LH_KEY=...
+    /// Uses Wikipedia, or your own key: LH_KEY=... (and LH_PARALLEL=1 for Parallel)
     #[tokio::test]
     #[ignore]
     async fn really_looks() {
-        let setup = Setup { on: true, key: std::env::var("LH_KEY").ok() };
+        let service = std::env::var("LH_PARALLEL").ok().map(|_| Service::Parallel);
+        let setup = Setup {
+            on: true,
+            key: std::env::var("LH_KEY").ok(),
+            service,
+            ..Default::default()
+        };
         // Behind a TLS-inspecting proxy, trust its CA too.
         let mut b = reqwest::Client::builder();
         if let Ok(pem) = std::env::var("EXTRA_CA").map(|p| std::fs::read(p).unwrap()) {

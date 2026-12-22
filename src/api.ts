@@ -108,8 +108,14 @@ export interface Settings {
   safe: 'auto' | 'on' | 'off';
   crashed: boolean;
   /** Web search: on or off, and whose key they added. Without one it uses Wikipedia. */
-  web: { on: boolean; own: string | null };
+  web: { on: boolean; own: WebService | null };
 }
+
+/** The search services people can bring a key from. */
+export type WebService = 'Keenable' | 'Tavily' | 'Parallel';
+
+/** Searches left on their key. `counted`: kept by LocalHeart, as the service doesn't say. `paid`: going past the free amount, `over`: by how many this month. */
+export interface WebLeft { left: number; total: number; counted: boolean; paid: boolean; over: number }
 
 /** What was looked up on the web for an answer. */
 export interface Looked { query: string; by: string; sources: { title: string; url: string }[]; note: string | null }
@@ -198,7 +204,9 @@ export const api = {
   brainParams: (modelId: string | null, tune: Tune) => invoke<Params>('brain_params', { modelId, tune }),
   setOffline: (on: boolean) => invoke<void>('set_offline', { on }),
   setWeb: (on: boolean) => invoke<void>('set_web', { on }),
-  setWebKey: (key: string) => invoke<void>('set_web_key', { key }),
+  setWebKey: (key: string, service: WebService | null = null) => invoke<void>('set_web_key', { key, service }),
+  setWebPaid: (paid: boolean) => invoke<void>('set_web_paid', { paid }),
+  webLeft: () => invoke<WebLeft | null>('web_left'),
   setOnboarded: () => invoke<void>('set_onboarded'),
   familyOn: (pin: string, age: string) => invoke<void>('family_on', { pin, age }),
   familyOff: (pin: string) => invoke<void>('family_off', { pin }),
