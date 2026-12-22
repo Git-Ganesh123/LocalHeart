@@ -30,9 +30,9 @@ Turn on **Offline mode** (the wifi button) to block even that.
 <summary><b>Can I talk to it?</b></summary>
 <br>
 
-Yes. Tap the microphone in the chat. The first time, it fetches the voice files (about 340 MB). After that it works offline.
+Yes. Tap the microphone in the chat. The first time, it fetches the voice files (about 430 MB). After that it works offline.
 
-It listens with [Whisper](https://github.com/openai/whisper) and speaks with [Supertonic 3](https://huggingface.co/Supertone/supertonic-3), both run by [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx).
+It listens with [Whisper](https://github.com/openai/whisper) and speaks with [Pocket TTS](https://github.com/kyutai-labs/pocket-tts) by Kyutai (Anna and Alba, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)) or [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M) (Bella). [Supertonic 3](https://huggingface.co/Supertone/supertonic-3) reads other languages. [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) runs most of it. Anna's voice comes from the [VCTK](https://datashare.ed.ac.uk/handle/10283/3443) recordings, Alba's from Alba MacKenna, both CC BY 4.0.
 
 </details>
 

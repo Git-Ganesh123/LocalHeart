@@ -1,4 +1,4 @@
-import { needs, useVoice } from '../voice';
+import { needs, pick, useVoice } from '../voice';
 import { Heart } from './Heart';
 import { IconDown } from './Icons';
 import { Sheet } from './Share';
@@ -20,15 +20,18 @@ export function Wave() {
 
 /** The one-time download, asked for the first time someone talks or listens. */
 export function VoiceSheet() {
-  const { sheet, status, aloud, getting, problem, get } = useVoice();
+  const { sheet, status, aloud, getting, problem, get, next, voice } = useVoice();
   if (!sheet || !status) return null;
-  const { mb } = needs(status, sheet, aloud);
+  const { mb } = needs(status, sheet, aloud, next ?? voice);
   const talk = sheet === 'talk';
+  const title = talk ? 'Talk to your AI' : sheet === 'languages' ? 'More languages' : next ? `Get ${pick(status, next).name}` : 'Hear your AI';
+  const about = sheet === 'languages' ? 'This answer isn’t in English. Add 30 more languages.'
+    : talk && aloud !== 'never' ? 'Speak, and it speaks back.' : talk ? 'Speak instead of typing.' : 'Any answer, read aloud.';
   return (
-    <Sheet title={talk ? 'Talk to your AI' : 'Hear your AI'} onClose={() => useVoice.setState({ sheet: null })}>
+    <Sheet title={title} onClose={() => useVoice.setState({ sheet: null })}>
       <div className="lh-voice-hero"><Heart size={88} ripple mode={getting !== null ? 'think' : 'idle'} /></div>
       <p className="muted" style={{ fontSize: 14, textAlign: 'center' }}>
-        {talk && aloud !== 'never' ? 'Speak, and it speaks back.' : talk ? 'Speak instead of typing.' : 'Any answer, read aloud.'} Your voice never leaves this computer.
+        {about} {talk ? 'Your voice never leaves this computer.' : 'It all runs on this computer.'}
       </p>
       {problem && <p className="error" role="alert">{problem}</p>}
       {getting === null ? (

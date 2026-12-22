@@ -615,7 +615,7 @@ fn voice_status(state: State<'_, AppState>) -> voice::Status {
     voice::status(&state.data)
 }
 
-/// Fetches what's needed to listen ("ears") or to speak ("mouth"), once.
+/// Fetches one part of voice, once: see `voice::Kind`.
 #[tauri::command]
 async fn voice_get(state: State<'_, AppState>, part: String, on_progress: Channel<f32>) -> Res<()> {
     let kind = voice::Kind::parse(&part)?;
@@ -656,9 +656,10 @@ fn listen_cancel(state: State<'_, AppState>) {
 
 /// Reads one sentence aloud, after any that are still playing.
 #[tauri::command]
-async fn speak(state: State<'_, AppState>, text: String, voice: u8) -> Res<()> {
+async fn speak(state: State<'_, AppState>, text: String, near: String, voice: String) -> Res<()> {
+    let who = voice::Who::parse(&voice)?;
     let threads = voice_threads(&state);
-    state.voice.say(&state.data, &text, voice, threads).await
+    state.voice.say(&state.data, &text, &near, who, threads).await
 }
 
 /// Comes back once everything has been said.

@@ -117,8 +117,11 @@ export interface Vitals {
 export interface Storage { brains: number; engine: number; other: number; count: number }
 
 /** Listening ("ears") and speaking ("mouth"): what is ready, and the megabytes still to fetch. */
-export interface VoiceStatus { ears: boolean; mouth: boolean; earsMb: number; mouthMb: number; toolsMb: number; used: number }
-export type VoicePart = 'ears' | 'mouth';
+/** One part of voice: whether it's here, and the megabytes still to fetch. */
+export interface VoicePartStatus { ready: boolean; mb: number }
+/** ears listens, pocket is Anna and Alba (null where they can't run), bella is Bella, mouth is every other language. */
+export interface VoiceStatus { ears: VoicePartStatus; mouth: VoicePartStatus; bella: VoicePartStatus; pocket: VoicePartStatus | null; toolsMb: number; used: number }
+export type VoicePart = 'ears' | 'mouth' | 'pocket' | 'bella';
 export type Heard =
   | { kind: 'level'; level: number }
   | { kind: 'finished' }
@@ -220,7 +223,7 @@ export const api = {
   },
   listenStop: () => invoke<string>('listen_stop'),
   listenCancel: () => invoke<void>('listen_cancel'),
-  speak: (text: string, voice: number) => invoke<void>('speak', { text, voice }),
+  speak: (text: string, near: string, voice: string) => invoke<void>('speak', { text, near, voice }),
   speakDone: () => invoke<void>('speak_done'),
   speakStop: () => invoke<void>('speak_stop'),
   onVoiceStop: (fn: () => void) => listen('voice-stop', fn),

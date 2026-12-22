@@ -13,6 +13,11 @@ To release a new version:
 `npm run notes:check` (also run by CI and Release) fails if a step is missing.
 -->
 
+## 0.1.15 · 2026-12-22
+
+- **New voices.** Meet Anna, Alba and Bella. They sound far more natural and replace the old four. Pick one in Settings.
+- Answers in 30 other languages are still read aloud, with a small extra download.
+
 ## 0.1.14 · 2026-12-21
 
 - **Quick Ask.** Press ⌥ Space on a Mac, or Ctrl Shift Space elsewhere, in any app. Ask, sum up, rewrite or fix copied text.

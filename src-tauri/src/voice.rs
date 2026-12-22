@@ -1,10 +1,11 @@
 //! Talk to the AI and hear it reply. Everything runs on this computer.
 //!
-//! Listening is Whisper, speaking is Supertonic 3. Both are run by the small
-//! command line tools of sherpa-onnx, started for each sentence and gone right
-//! after, so voice never sits in memory next to the brain. The tools and the
-//! two models are fetched once, on first use. Recordings are deleted as soon
-//! as they have been turned into words.
+//! Listening is Whisper. Anna and Alba are Pocket TTS, Bella is Kokoro, and
+//! Supertonic 3 reads the languages those three don't speak. All are run by
+//! small command line tools (sherpa-onnx, and Pocket TTS's own), started for
+//! each sentence and gone right after, so voice never sits in memory next to
+//! the brain. Each part is fetched once, when it is first needed. Recordings
+//! are deleted as soon as they have been turned into words.
 
 use crate::hardware;
 use crate::net;
@@ -38,8 +39,8 @@ const fn part(name: &'static str, size: u64, sha256: &'static str) -> Part {
     Part { name, size, sha256 }
 }
 
-const TOOLS_VERSION: &str = "v2.0.4";
-const TOOLS_URL: &str = "https://github.com/k2-fsa/sherpa-onnx/releases/download/v2.0.4/";
+const TOOLS_VERSION: &str = "v1.13.6";
+const TOOLS_URL: &str = "https://github.com/k2-fsa/sherpa-onnx/releases/download/v1.13.6/";
 
 const EARS_URL: &str = "https://huggingface.co/csukuangfj/sherpa-onnx-whisper-base/resolve/bb53ee204431c90d314c1cc08d28d23e5b7927cc/";
 const EARS: [Part; 3] = [
@@ -99,41 +100,166 @@ const MOUTH: [Part; 7] = [
     ),
 ];
 
+/// Anna and Alba. Weights without voice cloning, so nobody's voice can be copied.
+const POCKET_URL: &str = "https://huggingface.co/kyutai/pocket-tts-without-voice-cloning/resolve/0fc18535ef60b43603130f82832a2b6dbbe6b04b/languages/english/";
+const POCKET: [Part; 4] = [
+    part(
+        "model.safetensors",
+        219_029_196,
+        "4c56cbd171c63e8a26ea61f5d48b8a0cd8f3c51f4652c0ab9a19bfcced8c931d",
+    ),
+    part(
+        "tokenizer.json",
+        245_020,
+        "f498428e1eafee50492f7be13dc9bfafcfc12e508cd0eb1b01c92ecd5d8c6687",
+    ),
+    part(
+        "embeddings/anna.safetensors",
+        7_620_408,
+        "626a19a37e3cbf5cac1e6893748c3f0dd2081b26b1ce787ae0deb42cb1ddb7f6",
+    ),
+    part(
+        "embeddings/alba.safetensors",
+        6_244_152,
+        "5850f417028fb2bf6de31e5e395e56ee7a21ac0e52ef31aebd4a6a2847d72e9c",
+    ),
+];
+/// Where those files are, and how the model is built.
+const POCKET_CONFIG: &str = include_str!("pocket.yaml");
+
+const BELLA_URL: &str = "https://huggingface.co/csukuangfj/kokoro-multi-lang-v1_0/resolve/f7b96bb6bef5c5da4d3aa4f4e0498fbbf62dc78b/";
+const BELLA: [Part; 10] = [
+    part(
+        "model.onnx",
+        325_560_556,
+        "b40f62b166ac8164b0627ef48a0b358eda0985e272fb03ef5252e7206305da11",
+    ),
+    part(
+        "voices.bin",
+        28_200_960,
+        "1c5a5b983d3d50d8586d437a51f3faa2da7919ce76a013c081e65671a3447c29",
+    ),
+    part(
+        "tokens.txt",
+        687,
+        "6ebb6bb288f20f3ae8d004d3c2ca27697da27c037d75e81a60e2a6a663f95425",
+    ),
+    part(
+        "lexicon-us-en.txt",
+        5_956_885,
+        "7daaab53a181be9885b853a8582bf1838186317e5dadacbcef9c426d6fa0da14",
+    ),
+    part(
+        "espeak-ng-data/phontab",
+        55_796,
+        "886f3fa402cb0ba73d483aa8ad000af47a6b7cc06293c75a97913fba68a530f6",
+    ),
+    part(
+        "espeak-ng-data/phonindex",
+        39_074,
+        "3ca7b8fa3b42624e4b0f152707e7a39245fce569aa99ea47c055d9e622fcf0c4",
+    ),
+    part(
+        "espeak-ng-data/phondata",
+        550_424,
+        "4e0288957874029a8c3c9f41a8f517ad4bf18127046decbdd4b9d1d6807ce3a3",
+    ),
+    part(
+        "espeak-ng-data/intonations",
+        2_040,
+        "3f8af65fd3eda9759a10f021d61361c120871f463515229c925995c7f90918cc",
+    ),
+    part(
+        "espeak-ng-data/en_dict",
+        166_944,
+        "71bd330ba8a2e3e8076e631508208ef49449d6147c17b7bd2b4b1e1468292e35",
+    ),
+    part(
+        "espeak-ng-data/lang/gmw/en-US",
+        257,
+        "41534c2a22df5dd4f1052ff9e1a33a3ea7bff5a26b5c02bdad5ba8ddb7524704",
+    ),
+];
+
 /// The tools for one kind of computer.
 fn tools(os: &str, arch: &str) -> Option<Part> {
     Some(match (os, arch) {
         ("macos", "aarch64") => part(
-            "sherpa-onnx-v2.0.4-osx-arm64-shared.tar.bz2",
-            32_212_661,
-            "c90764fa60b1a9df34e67e2770a41d1f55e7e412c0f8a38cf43415b5ab8e028e",
+            "sherpa-onnx-v1.13.6-osx-arm64-shared.tar.bz2",
+            19_950_341,
+            "19b90f21925edb21ffbc003489316353b45d31712c6e88d93eaa13a72c31cb84",
         ),
         ("macos", "x86_64") => part(
-            "sherpa-onnx-v2.0.4-osx-x64-shared.tar.bz2",
-            36_139_889,
-            "c4b5c47486516affccd26200e14dd0c4553fee1e8239bce901dac4e9948d7bf5",
+            "sherpa-onnx-v1.13.6-osx-x64-shared.tar.bz2",
+            22_522_936,
+            "3c7843880d564753a333ea7f834aa429b204b60fcd71de3b169c41a7ea8be904",
         ),
         ("linux", "x86_64") => part(
-            "sherpa-onnx-v2.0.4-linux-x64-shared.tar.bz2",
-            45_551_496,
-            "941e4d2617bd6cc7a57c0b5db13d1066cecaf1972c500e885bbfd754d441f4d0",
+            "sherpa-onnx-v1.13.6-linux-x64-shared.tar.bz2",
+            27_877_161,
+            "58cc7d360fdedf9702954e8b585eb400bbee8668484bf25e4461d5d22ba439d8",
         ),
         ("linux", "aarch64") => part(
-            "sherpa-onnx-v2.0.4-linux-aarch64-shared-cpu.tar.bz2",
-            43_867_763,
-            "e17a7c8a8871863f7d6ea5521d33b1ac9700dbf5ee131772834fbe17a1eced4e",
+            "sherpa-onnx-v1.13.6-linux-aarch64-shared-cpu.tar.bz2",
+            27_732_639,
+            "3a11e89b5a12cd1f8809e385087df7194e8463ab240cf530e5d7cc6d7b27fae7",
         ),
         ("windows", "x86_64") => part(
-            "sherpa-onnx-v2.0.4-win-x64-shared-MT-Release.tar.bz2",
-            33_731_595,
-            "111d4a471e049b65137bef589837f4fdcab4d4732cc4e4a7f2412f16063d41bc",
+            "sherpa-onnx-v1.13.6-win-x64-shared-MT-Release.tar.bz2",
+            24_497_928,
+            "4a296ee44c0997ab9fd4d30d7196446ab77e0ef34f0ce66b5e01b3339fce4613",
         ),
         ("windows", "aarch64") => part(
-            "sherpa-onnx-v2.0.4-win-arm64-shared-MT-Release.tar.bz2",
-            31_829_401,
-            "3d47e4be9a235fbee895c3e0ab066480bcca29cde768acd9609645ddf51259a1",
+            "sherpa-onnx-v1.13.6-win-arm64-shared-MT-Release.tar.bz2",
+            22_956_595,
+            "8298636d8db917ca399e0c6c76152c9c19a6d29d17684965fd281e2295ca067d",
         ),
         _ => return None,
     })
+}
+
+const POCKET_TOOL_URL: &str =
+    "https://github.com/kyutai-labs/pocket-tts/releases/download/v4.0.1/";
+
+/// Pocket TTS's own tool, for the computers it is made for.
+fn pocket_tool(os: &str, arch: &str) -> Option<Part> {
+    Some(match (os, arch) {
+        ("macos", "aarch64") => part(
+            "pocket-tts-3.3.0-aarch64-apple-darwin.tar.gz",
+            7_696_220,
+            "ee9ca6c7c000ee72c5846e3a8ba01d08f56636d94a614d2259c3f12b8fd69afa",
+        ),
+        ("macos", "x86_64") => part(
+            "pocket-tts-3.3.0-x86_64-apple-darwin.tar.gz",
+            8_376_592,
+            "f04baa94d4fc47a689cc9f11ca2b0ba869dc002f9e78e15d387c6ecaeb1d654b",
+        ),
+        ("linux", "x86_64") => part(
+            "pocket-tts-3.3.0-x86_64-unknown-linux-gnu.tar.gz",
+            8_641_335,
+            "9abff0aa138a804e44052952d8c3bdaae247fb267ca8f4b83fe178897d1a0559",
+        ),
+        ("linux", "aarch64") => part(
+            "pocket-tts-3.3.0-aarch64-unknown-linux-gnu.tar.gz",
+            8_172_287,
+            "2b9a727bffd86ea6d73370d675cbd91a7db118f11b7f5a60343c2d5da12b187a",
+        ),
+        ("windows", "x86_64") => part(
+            "pocket-tts-3.3.0-x86_64-pc-windows-msvc.zip",
+            7_914_990,
+            "98753041f2e65744b989776f87bccb93f1f574a08afe1890c5427ec94cd6309c",
+        ),
+        _ => return None,
+    })
+}
+
+/// The one for this computer. On Intel and AMD it needs a processor from 2013 or later.
+fn my_pocket_tool() -> Option<Part> {
+    #[cfg(target_arch = "x86_64")]
+    if !is_x86_feature_detected!("avx2") || !is_x86_feature_detected!("fma") {
+        return None;
+    }
+    pocket_tool(std::env::consts::OS, std::env::consts::ARCH)
 }
 
 const HEAR: &str = if cfg!(windows) {
@@ -146,12 +272,20 @@ const SPEAK: &str = if cfg!(windows) {
 } else {
     "sherpa-onnx-offline-tts"
 };
+const POCKET_SPEAK: &str = if cfg!(windows) {
+    "pocket-tts.exe"
+} else {
+    "pocket-tts"
+};
 
-/// "ears" to listen, "mouth" to speak.
+/// The parts of voice: "ears" to listen, "pocket" for Anna and Alba, "bella"
+/// for Bella, "mouth" for every language but English.
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Kind {
     Ears,
     Mouth,
+    Pocket,
+    Bella,
 }
 
 impl Kind {
@@ -159,6 +293,8 @@ impl Kind {
         match s {
             "ears" => Ok(Kind::Ears),
             "mouth" => Ok(Kind::Mouth),
+            "pocket" => Ok(Kind::Pocket),
+            "bella" => Ok(Kind::Bella),
             _ => Err("Unknown voice part.".into()),
         }
     }
@@ -166,13 +302,32 @@ impl Kind {
         match self {
             Kind::Ears => "ears",
             Kind::Mouth => "mouth",
+            Kind::Pocket => "pocket",
+            Kind::Bella => "bella",
         }
     }
     fn files(self) -> (&'static str, &'static [Part]) {
         match self {
             Kind::Ears => (EARS_URL, &EARS),
             Kind::Mouth => (MOUTH_URL, &MOUTH),
+            Kind::Pocket => (POCKET_URL, &POCKET),
+            Kind::Bella => (BELLA_URL, &BELLA),
         }
+    }
+    /// The tool that runs it, and where to get that.
+    fn tool(self) -> Option<(&'static str, Part)> {
+        if self == Kind::Pocket {
+            return my_pocket_tool().map(|p| (POCKET_TOOL_URL, p));
+        }
+        tools(std::env::consts::OS, std::env::consts::ARCH).map(|p| (TOOLS_URL, p))
+    }
+    fn tool_ready(self, root: &Path) -> bool {
+        if self == Kind::Pocket {
+            let mine = my_pocket_tool().map(|p| p.sha256);
+            return std::fs::read_to_string(root.join("pocket").join("ready"))
+                .is_ok_and(|v| Some(v.as_str()) == mine);
+        }
+        tools_ready(root)
     }
 }
 
@@ -192,14 +347,21 @@ fn kind_ready(root: &Path, k: Kind) -> bool {
 }
 
 #[derive(Serialize)]
+pub struct PartStatus {
+    pub ready: bool,
+    /// Megabytes still to fetch, without the tools most parts share.
+    pub mb: u64,
+}
+
+#[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Status {
-    /// Ready to listen, ready to speak.
-    pub ears: bool,
-    pub mouth: bool,
-    /// Megabytes still to fetch for each, and for the tools they share.
-    pub ears_mb: u64,
-    pub mouth_mb: u64,
+    pub ears: PartStatus,
+    pub mouth: PartStatus,
+    pub bella: PartStatus,
+    /// None where Anna and Alba can't run.
+    pub pocket: Option<PartStatus>,
+    /// Megabytes still to fetch for the tools all but Pocket share.
     pub tools_mb: u64,
     /// Bytes on disk.
     pub used: u64,
@@ -207,30 +369,36 @@ pub struct Status {
 
 pub fn status(data: &Path) -> Status {
     let root = root(data);
-    let have_tools = tools_ready(&root);
-    let tools_size = match tools(std::env::consts::OS, std::env::consts::ARCH) {
-        Some(p) if !have_tools => p.size,
+    let tool_size = |k: Kind| match k.tool() {
+        Some((_, p)) if !k.tool_ready(&root) => p.size,
         _ => 0,
     };
-    let left = |k: Kind| {
-        let models: u64 = if kind_ready(&root, k) {
+    let part = |k: Kind| {
+        let files = kind_ready(&root, k);
+        let mut left: u64 = if files {
             0
         } else {
             k.files().1.iter().map(|f| f.size).sum()
         };
-        models.div_ceil(1_000_000)
+        if k == Kind::Pocket {
+            left += tool_size(k);
+        }
+        PartStatus {
+            ready: files && k.tool_ready(&root),
+            mb: left.div_ceil(1_000_000),
+        }
     };
     Status {
-        ears: have_tools && kind_ready(&root, Kind::Ears),
-        mouth: have_tools && kind_ready(&root, Kind::Mouth),
-        ears_mb: left(Kind::Ears),
-        mouth_mb: left(Kind::Mouth),
-        tools_mb: tools_size.div_ceil(1_000_000),
+        ears: part(Kind::Ears),
+        mouth: part(Kind::Mouth),
+        bella: part(Kind::Bella),
+        pocket: my_pocket_tool().map(|_| part(Kind::Pocket)),
+        tools_mb: tool_size(Kind::Ears).div_ceil(1_000_000),
         used: crate::export::size_of(&root),
     }
 }
 
-/// Fetches whatever is missing to listen or to speak. `progress` gets 0.0..=1.0.
+/// Fetches whatever is missing for one part. `progress` gets 0.0..=1.0.
 pub async fn get(
     client: &reqwest::Client,
     data: &Path,
@@ -239,10 +407,11 @@ pub async fn get(
 ) -> Result<(), String> {
     let root = root(data);
     let mut jobs: Vec<(String, Part, PathBuf, bool)> = vec![];
-    if !tools_ready(&root) {
-        let t = tools(std::env::consts::OS, std::env::consts::ARCH)
-            .ok_or("Voice isn't available for this kind of computer yet.")?;
-        jobs.push((format!("{TOOLS_URL}{}", t.name), t, root.clone(), true));
+    if !k.tool_ready(&root) {
+        let (url, t) = k
+            .tool()
+            .ok_or("This voice isn't available for this kind of computer yet.")?;
+        jobs.push((format!("{url}{}", t.name), t, root.clone(), true));
     }
     let (url, files) = k.files();
     let dir = root.join(k.folder());
@@ -289,7 +458,11 @@ pub async fn get(
         if is_tools {
             let (archive, root) = (dir.join(f.name), root.clone());
             tokio::task::spawn_blocking(move || {
-                let r = unpack_tools(&archive, &root);
+                let r = if k == Kind::Pocket {
+                    unpack_pocket(&archive, &root)
+                } else {
+                    unpack_tools(&archive, &root)
+                };
                 let _ = std::fs::remove_file(&archive);
                 r
             })
@@ -309,6 +482,9 @@ async fn fetch(
     progress: impl Fn(u64),
 ) -> Result<(), String> {
     let tmp = dir.join(format!("{}.part", f.name));
+    if let Some(d) = tmp.parent() {
+        std::fs::create_dir_all(d).map_err(|e| e.to_string())?;
+    }
     let mut out = std::fs::File::create(&tmp).map_err(|e| e.to_string())?;
     let mut hash = Sha256::new();
     let mut got = 0u64;
@@ -383,6 +559,49 @@ fn unpack_tools(archive: &Path, root: &Path) -> Result<(), String> {
     std::fs::write(dir.join("ready"), TOOLS_VERSION).map_err(e)
 }
 
+/// Keeps only the tool itself, next to its model.
+fn unpack_pocket(archive: &Path, root: &Path) -> Result<(), String> {
+    let e = |e: std::io::Error| e.to_string();
+    let dir = root.join("pocket");
+    std::fs::create_dir_all(&dir).map_err(e)?;
+    let to = dir.join(POCKET_SPEAK);
+    let _ = std::fs::remove_file(&to);
+    let f = std::fs::File::open(archive).map_err(e)?;
+    let missing = || "The voice download was missing a file.".to_string();
+    if archive.extension().is_some_and(|x| x == "zip") {
+        let mut z = zip::ZipArchive::new(f).map_err(|e| e.to_string())?;
+        let name = z
+            .file_names()
+            .find(|n| n.rsplit(['/', '\\']).next() == Some(POCKET_SPEAK))
+            .map(str::to_string)
+            .ok_or_else(missing)?;
+        let mut from = z.by_name(&name).map_err(|e| e.to_string())?;
+        let mut out = std::fs::File::create(&to).map_err(e)?;
+        std::io::copy(&mut from, &mut out).map_err(e)?;
+    } else {
+        let mut tar = tar::Archive::new(flate2::read::GzDecoder::new(f));
+        for entry in tar.entries().map_err(e)? {
+            let mut entry = entry.map_err(e)?;
+            let is_it = entry.header().entry_type().is_file()
+                && entry.path().is_ok_and(|p| p.ends_with(POCKET_SPEAK));
+            if is_it {
+                entry.unpack(&to).map_err(e)?;
+            }
+        }
+    }
+    if !to.exists() {
+        return Err(missing());
+    }
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(&to, std::fs::Permissions::from_mode(0o755)).map_err(e)?;
+    }
+    std::fs::write(dir.join("config.yaml"), POCKET_CONFIG).map_err(e)?;
+    let version = my_pocket_tool().map_or("", |p| p.sha256);
+    std::fs::write(dir.join("ready"), version).map_err(e)
+}
+
 /// The speaking tool reads its text from the command line, which on Windows
 /// arrives in the computer's old regional code page: "é" or "日" would be
 /// garbled. Windows uses UTF-8 instead when a program's manifest asks for it,
@@ -435,8 +654,8 @@ pub fn clean(data: &Path) {
     let _ = std::fs::remove_dir_all(root(data).join("tmp"));
 }
 
-fn tool(root: &Path, name: &str) -> Command {
-    let mut c = Command::new(root.join("tools").join(name));
+fn tool(root: &Path, folder: &str, name: &str) -> Command {
+    let mut c = Command::new(root.join(folder).join(name));
     c.current_dir(root)
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
@@ -633,7 +852,8 @@ impl Voice {
         &self,
         data: &Path,
         text: &str,
-        voice: u8,
+        near: &str,
+        who: Who,
         threads: usize,
     ) -> Result<(), String> {
         let turn = self.hush.load(Ordering::SeqCst);
@@ -647,7 +867,7 @@ impl Voice {
         }
         let root = root(data);
         let made = tokio::select! {
-            m = speak(&root, text, voice, threads) => m?,
+            m = speak(&root, text, near, who, threads) => m?,
             _ = async { while !hushed() { tokio::time::sleep(Duration::from_millis(50)).await } } => return Ok(()),
         };
         let mut speaker = self.speaker.lock().unwrap();
@@ -877,7 +1097,7 @@ async fn transcribe(
         std::fs::write(&t.0, wav(piece, rate)).map_err(|e| e.to_string())?;
         files.push(t);
     }
-    let run = tool(root, HEAR)
+    let run = tool(root, "tools", HEAR)
         .args([
             "--whisper-encoder=ears/base-encoder.int8.onnx",
             "--whisper-decoder=ears/base-decoder.int8.onnx",
@@ -961,7 +1181,29 @@ fn unwav(b: &[u8]) -> Option<(u32, Vec<f32>)> {
 
 // ---------- sound from words ----------
 
-/// Languages the voice speaks: whatlang's code, then the voice's.
+/// The voices people can pick. They speak English.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub enum Who {
+    Anna,
+    Alba,
+    Bella,
+}
+
+impl Who {
+    pub fn parse(s: &str) -> Result<Who, String> {
+        match s {
+            "anna" => Ok(Who::Anna),
+            "alba" => Ok(Who::Alba),
+            "bella" => Ok(Who::Bella),
+            _ => Err("Unknown voice.".into()),
+        }
+    }
+}
+
+/// What `speak` answers when the languages part is needed but not here yet.
+const OTHER_LANGUAGES: &str = "other-languages";
+
+/// Languages the voices speak: whatlang's code, then the voice's.
 const SPOKEN: &[(&str, &str)] = &[
     ("eng", "en"), ("kor", "ko"), ("jpn", "ja"), ("ara", "ar"), ("bul", "bg"), ("ces", "cs"),
     ("dan", "da"), ("deu", "de"), ("ell", "el"), ("spa", "es"), ("est", "et"), ("fin", "fi"),
@@ -971,33 +1213,44 @@ const SPOKEN: &[(&str, &str)] = &[
     ("vie", "vi"),
 ];
 
-/// The language to read an answer in, or None when the voice can't speak it.
-pub fn language(text: &str) -> Option<&'static str> {
+/// The language to read a sentence in, or None when no voice speaks it. One
+/// sentence is often too little to tell, so `near`, the question and the answer
+/// so far, helps out.
+pub fn language(text: &str, near: &str) -> Option<&'static str> {
     let code = |l: whatlang::Lang| SPOKEN.iter().find(|s| s.0 == l.code()).map(|s| s.1);
     let Some(info) = whatlang::detect(text) else {
         return Some("en");
     };
-    match code(info.lang()) {
-        Some(c) if info.is_reliable() || info.script() != whatlang::Script::Latin => Some(c),
-        // A few Latin letters could be anything; English reads them best.
-        _ if info.script() == whatlang::Script::Latin => Some("en"),
-        _ => None,
+    if info.script() != whatlang::Script::Latin {
+        return code(info.lang());
     }
+    let sure = |i: whatlang::Info, least: f64| {
+        (i.script() == whatlang::Script::Latin && i.confidence() > least).then(|| code(i.lang()))?
+    };
+    sure(info, 0.9)
+        .or_else(|| sure(whatlang::detect(near)?, 0.45))
+        // A few Latin letters could be anything; English reads them best.
+        .or(Some("en"))
 }
 
 async fn speak(
     root: &Path,
     text: &str,
-    voice: u8,
+    near: &str,
+    who: Who,
     threads: usize,
 ) -> Result<rodio::buffer::SamplesBuffer, String> {
     short_on_memory()?;
-    // Text that starts with a dash would look like an option to the tool.
+    // Text that starts with a dash would look like an option to the tools.
     let text = text.trim_start_matches(|c: char| c == '-' || c.is_whitespace());
-    let lang = language(text).ok_or("The voice doesn't speak this language yet.")?;
+    let lang = language(text, near).ok_or("The voice doesn't speak this language yet.")?;
     let out = Temp::new(root)?;
-    let run = tool(root, SPEAK)
-        .args([
+    let mut run = if lang != "en" {
+        if !(tools_ready(root) && kind_ready(root, Kind::Mouth)) {
+            return Err(OTHER_LANGUAGES.into());
+        }
+        let mut c = tool(root, "tools", SPEAK);
+        c.args([
             "--supertonic-duration-predictor=mouth/duration_predictor.int8.onnx",
             "--supertonic-text-encoder=mouth/text_encoder.int8.onnx",
             "--supertonic-vector-estimator=mouth/vector_estimator.int8.onnx",
@@ -1007,13 +1260,42 @@ async fn speak(
             "--supertonic-voice-style=mouth/voice.bin",
             // More steps sound better and take longer.
             if threads > 2 { "--num-steps=8" } else { "--num-steps=5" },
+            "--sid=0",
             &format!("--num-threads={threads}"),
             &format!("--lang={lang}"),
-            &format!("--sid={}", voice.min(9)),
             &format!("--output-filename={}", out.arg()),
             text,
-        ])
-        .output();
+        ]);
+        c
+    } else if who == Who::Bella {
+        let mut c = tool(root, "tools", SPEAK);
+        c.args([
+            "--kokoro-model=bella/model.onnx",
+            "--kokoro-voices=bella/voices.bin",
+            "--kokoro-tokens=bella/tokens.txt",
+            "--kokoro-lexicon=bella/lexicon-us-en.txt",
+            "--kokoro-data-dir=bella/espeak-ng-data",
+            "--sid=2",
+            &format!("--num-threads={threads}"),
+            &format!("--output-filename={}", out.arg()),
+            text,
+        ]);
+        c
+    } else {
+        let mut c = tool(root, "pocket", POCKET_SPEAK);
+        let voice = if who == Who::Alba { "alba" } else { "anna" };
+        c.env("RAYON_NUM_THREADS", threads.to_string())
+            // Everything it needs is here. It must never go looking online.
+            .env("HF_HUB_OFFLINE", "1")
+            // A third less memory, and quicker.
+            .args(["generate", "--quiet", "--quantize"])
+            .args(["--config", "pocket/config.yaml"])
+            .arg(format!("--voice=pocket/embeddings/{voice}.safetensors"))
+            .arg(format!("--output-path={}", out.arg()))
+            .arg(format!("--text={text}"));
+        c
+    };
+    let run = run.output();
     let failed = || "Couldn't read that aloud. Try again.".to_string();
     match tokio::time::timeout(Duration::from_secs(90), run).await {
         Ok(Ok(o)) if o.status.success() => {}
@@ -1104,14 +1386,20 @@ mod tests {
 
     #[test]
     fn picks_the_language() {
-        assert_eq!(language("Hi!"), Some("en"));
-        assert_eq!(language("The heart pumps blood around your whole body, all day."), Some("en"));
-        assert_eq!(language("Los planetas giran alrededor del sol porque la gravedad los atrae."), Some("es"));
-        assert_eq!(language("Die Pflanzen brauchen Wasser und Licht, damit sie wachsen können."), Some("de"));
-        assert_eq!(language("植物は光と水で食べ物を作ります。"), Some("ja"));
-        assert_eq!(language("पौधे सूरज की रोशनी से खाना बनाते हैं"), Some("hi"));
-        assert_eq!(language("植物通过光合作用制造食物"), None);
-        assert_eq!(language("42"), Some("en"));
+        assert_eq!(language("Hi!", ""), Some("en"));
+        assert_eq!(language("The heart pumps blood around your whole body, all day.", ""), Some("en"));
+        assert_eq!(language("Los planetas giran alrededor del sol porque la gravedad los atrae.", ""), Some("es"));
+        assert_eq!(language("Die Pflanzen brauchen Wasser und Licht, damit sie wachsen können.", ""), Some("de"));
+        assert_eq!(language("植物は光と水で食べ物を作ります。", ""), Some("ja"));
+        assert_eq!(language("पौधे सूरज की रोशनी से खाना बनाते हैं", ""), Some("hi"));
+        assert_eq!(language("植物通过光合作用制造食物", ""), None);
+        assert_eq!(language("42", ""), Some("en"));
+        // Short sentences follow the answer they are in.
+        let es = "¿Por qué el cielo es azul? Claro, te lo explico. La luz del sol se dispersa en la atmósfera.";
+        assert_eq!(language("El cielo es azul.", es), Some("es"));
+        let en = "How do I cook pasta? Sure! Boil some water with salt, then add the pasta and stir it.";
+        assert_eq!(language("Pasta carbonara uses guanciale and pecorino.", en), Some("en"));
+        assert_eq!(language("Step one: mix flour, salt and butter.", ""), Some("en"));
     }
 
     #[test]
@@ -1130,7 +1418,7 @@ mod tests {
 
     #[test]
     fn every_download_is_pinned() {
-        let all = EARS.iter().chain(&MOUTH);
+        let all = EARS.iter().chain(&MOUTH).chain(&POCKET).chain(&BELLA);
         for p in all {
             assert_eq!(p.sha256.len(), 64, "{}", p.name);
         }
@@ -1142,6 +1430,11 @@ mod tests {
             assert!(t.name.contains(TOOLS_VERSION) && TOOLS_URL.contains(TOOLS_VERSION));
         }
         assert!(tools("linux", "riscv64").is_none());
+        assert!(pocket_tool("macos", "aarch64").is_some());
+        // No tool for these yet: people there get Bella.
+        assert!(pocket_tool("windows", "aarch64").is_none());
+        // The config finds its files next to it, never online.
+        assert!(!POCKET_CONFIG.contains("hf://") && !POCKET_CONFIG.contains("https://"));
     }
 
     /// Really downloads both, says a sentence and hears it back.
@@ -1160,17 +1453,27 @@ mod tests {
         // A folder name with letters old code pages don't have.
         let data = std::env::temp_dir().join("lh-voice-tést-日");
         assert!(tools(std::env::consts::OS, std::env::consts::ARCH).is_some());
-        for k in [Kind::Ears, Kind::Mouth] {
+        let root = root(&data);
+        let spanish = "Las plantas necesitan agua y luz para crecer cada día.";
+        for k in [Kind::Ears, Kind::Pocket, Kind::Bella] {
             get(&client, &data, k, |_| {}).await.unwrap();
         }
+        if !status(&data).mouth.ready {
+            assert_eq!(speak(&root, spanish, spanish, Who::Anna, 3).await.err().unwrap(), OTHER_LANGUAGES);
+        }
+        get(&client, &data, Kind::Mouth, |_| {}).await.unwrap();
         let st = status(&data);
-        assert!(st.ears && st.mouth && st.ears_mb == 0 && st.mouth_mb == 0);
-        let root = root(&data);
-        for (text, want) in [
-            ("- Plants make food from sunlight and water.", "sunlight"),
-            ("Las plantas necesitan agua y luz para crecer cada día.", "plantas"),
+        for p in [&st.ears, &st.mouth, &st.bella, st.pocket.as_ref().unwrap()] {
+            assert!(p.ready && p.mb == 0);
+        }
+        let english = "- Plants make food from sunlight and water. \"Café\" is French, 日 is not.";
+        for (who, text, want) in [
+            (Who::Anna, english, "sunlight"),
+            (Who::Alba, english, "sunlight"),
+            (Who::Bella, english, "sunlight"),
+            (Who::Bella, spanish, "plantas"),
         ] {
-            let sound = speak(&root, text, 0, 3).await.unwrap();
+            let sound = speak(&root, text, text, who, 3).await.unwrap();
             let rate = rodio::Source::sample_rate(&sound).get();
             let samples: Vec<f32> = sound.collect();
             let heard = transcribe(&root, &samples, rate, 3).await.unwrap();
