@@ -16,6 +16,7 @@ mod share;
 mod teach;
 mod vitals;
 mod voice;
+mod web;
 
 use catalog::{Model, Offer};
 use db::{Conversation, LocalModel, Message};
@@ -355,6 +356,7 @@ struct Settings {
     safe: String,
     /// The last run ended suddenly with the AI running; safe mode was turned on.
     crashed: bool,
+    web: web::Status,
 }
 
 #[tauri::command]
@@ -382,6 +384,7 @@ fn get_settings(state: State<'_, AppState>) -> Settings {
         eco,
         safe,
         crashed,
+        web: web::status(&db),
     }
 }
 
@@ -1012,6 +1015,8 @@ pub fn run() {
             speak,
             speak_done,
             speak_stop,
+            web::set_web,
+            web::set_web_key,
         ])
         .build(tauri::generate_context!())
         .expect("error while running LocalHeart")

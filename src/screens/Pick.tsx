@@ -5,6 +5,7 @@ import { Heart } from '../components/Heart';
 import { ModelInfo } from '../components/ModelInfo';
 import { ImportSheet, ShareSheet } from '../components/Share';
 import { IconDown, IconSearch } from '../components/Icons';
+import { ageOf, ageOfMine } from '../age';
 import { useApp } from '../store';
 
 const FILTERS = [
@@ -127,6 +128,7 @@ export function Pick() {
       <div className="grid">
         {shown.map((o, i) => {
           const m = mineFor(o);
+          const age = ageOf(o);
           return (
             <button
               key={o.id}
@@ -145,6 +147,7 @@ export function Pick() {
                 <span className="tag">{o.tagline}</span>
               </div>
               <span className={`fit ${o.fit}`}><i />{FIT[o.fit]}</span>
+              <span className={`age ${age.tone}`}><i />{age.text}{age.word && ` · ${age.word}`}</span>
               <div className="foot"><span>{o.real}</span><span>{gb(o.pick.size)} GB</span></div>
             </button>
           );
@@ -157,6 +160,7 @@ export function Pick() {
           }}>
             <div className="top"><Heart size={52} color={m.color} mode="still" /><span className="badge mine">{m.status === 'ready' ? 'YOURS' : 'PAUSED'}</span></div>
             <div><span className="name">{m.name}</span><span className="tag">{m.real}</span></div>
+            <span className={`age ${ageOfMine(m, offers).tone}`}><i />{ageOfMine(m, offers).text}</span>
             <div className="foot"><span>{m.quant}</span><span>{gb(m.size)} GB</span></div>
           </button>
         ))}

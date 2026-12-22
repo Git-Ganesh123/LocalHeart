@@ -9,6 +9,8 @@ export function spoken(md) {
     .replace(/<[^>\n]+>/g, ' ')
     .replace(/!\[([^\]]*)\]\([^)]*\)/g, '$1')
     .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
+    // Page numbers like [1] are for the eye.
+    .replace(/ ?\[\d+(?:, ?\d+)*\]/g, '')
     .replace(/https?:\/\/([^\s/)]+)\S*/g, '$1')
     .replace(/^[ \t]*\|?[ \t]*:?-{2,}:?[ \t]*(\|[ \t]*:?-*:?[ \t]*)*$/gm, ' ')
     .replace(/^[ \t]*([-*_][ \t]*){3,}$/gm, ' ')

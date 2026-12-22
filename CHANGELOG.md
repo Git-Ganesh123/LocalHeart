@@ -13,6 +13,13 @@ To release a new version:
 `npm run notes:check` (also run by CI and Release) fails if a step is missing.
 -->
 
+## 0.1.16 · 2026-12-22
+
+- **Search the web.** Tap the globe by the message box, and any brain can look things up before it answers. Sources are listed under each answer.
+- It's off until you turn it on, and says what leaves your computer first. Only your question goes out.
+- Paste a free key from Keenable or Tavily to search the whole web. Without one, it looks on Wikipedia.
+- **How current is it?** Every brain now shows what date it knows up to, or when it came out, and whether that's outdated.
+
 ## 0.1.15 · 2026-12-22
 
 - **New voices.** Meet Anna, Alba and Bella. They sound far more natural and replace the old four. Pick one in Settings.

@@ -4,9 +4,11 @@ import { Heart } from '../components/Heart';
 import { HeartHealth } from '../components/HeartHealth';
 import { Versus } from '../components/Versus';
 import { VoiceSheet, Wave } from '../components/Voice';
-import { IconChevron, IconClose, IconLock, IconMic, IconStop, IconUp } from '../components/Icons';
+import { IconChevron, IconClose, IconGlobe, IconLock, IconMic, IconStop, IconUp } from '../components/Icons';
 import { Markdown } from '../components/Markdown';
 import { FunFact } from '../components/FunFact';
+import { Sources, WebButton, toggleWeb, useWeb } from '../components/Web';
+import { ageOfMine } from '../age';
 import { useApp, type Turn } from '../store';
 import { sendSpoken, useVoice } from '../voice';
 
@@ -43,6 +45,7 @@ function Bot({ turn, color, at }: { turn: Turn; color: string; at: number }) {
       <Heart size={26} color={color} mode={reading ? 'think' : 'still'} />
       <div className="body">
         <Markdown text={turn.text} />
+        {turn.web && <Sources web={turn.web} />}
         <div className="meta">
           {turn.meta && <span>{turn.meta}</span>}
           <button onClick={() => { navigator.clipboard.writeText(turn.text); setCopied(true); setTimeout(() => setCopied(false), 1500); }}>
@@ -58,7 +61,7 @@ function Bot({ turn, color, at }: { turn: Turn; color: string; at: number }) {
 }
 
 export function Chat() {
-  const { models, activeId, turns, busy, stream, error, settings, engineProgress, send, retry, go } = useApp();
+  const { offers, models, activeId, turns, busy, stream, error, settings, engineProgress, send, retry, go } = useApp();
   const [text, setText] = useState('');
   const end = useRef<HTMLDivElement>(null);
   const box = useRef<HTMLTextAreaElement>(null);
@@ -68,6 +71,7 @@ export function Chat() {
   const rivals = models.filter((m) => m.id !== activeId && m.status === 'ready' && (!settings?.family || m.family));
   const rival = models.find((m) => m.id === vsId);
   const mic = useVoice((v) => v.mic);
+  const web = useWeb();
 
   // Ready to talk as soon as the chat opens; never listening once it's left.
   useEffect(() => {
@@ -125,6 +129,7 @@ export function Chat() {
     else sendSpoken(said);
   });
   const preset = settings?.tune.preset ?? 'friend';
+  const age = ageOfMine(model, offers);
   const empty = turns.length === 0 && !busy;
 
   return (
@@ -162,7 +167,9 @@ export function Chat() {
             )}
           </div>
           <HeartHealth color={model.color} busy={!!busy} />
-          <span className="private"><IconLock />Stays on this computer</span>
+          {web
+            ? <span className="private web"><IconGlobe />Questions go to the web</span>
+            : <span className="private"><IconLock />Stays on this computer</span>}
         </div>
       </header>
 
@@ -179,6 +186,10 @@ export function Chat() {
                   </button>
                 ))}
               </div>
+              <p className={`age rise ${age.tone}`} style={{ animationDelay: '.34s' }}>
+                <i />{age.text}{age.word && ` · ${age.word}`}
+                {!web && !settings?.family && age.tone !== 'new' && <button className="link" onClick={() => toggleWeb(true)}>Search the web</button>}
+              </p>
               <p className="ai-note rise" style={{ animationDelay: '.4s' }}>You're chatting with an AI. It can make mistakes.</p>
             </div>
           )}
@@ -192,7 +203,9 @@ export function Chat() {
             <div className="msg-bot" aria-live="polite">
               <Heart size={26} color={model.color} mode="think" />
               <div className="body" style={{ justifyContent: 'center' }}>
-                {busy === 'engine' ? (
+                {busy === 'searching' ? (
+                  <span className="phase" role="status">Searching the web…</span>
+                ) : busy === 'engine' ? (
                   <span className="phase">Getting the AI engine ready, first time only · {Math.round(engineProgress * 100)}%</span>
                 ) : busy === 'waking' ? (
                   <span className="phase">Waking up {model.name}…</span>
@@ -253,6 +266,7 @@ export function Chat() {
             </>
           ) : (
             <>
+              <WebButton busy={!!busy} />
               <button className="mic" aria-label="Talk" onClick={talk}><IconMic /></button>
               <button className="send" aria-label="Send" disabled={!text.trim()} onClick={submit}><IconUp /></button>
             </>

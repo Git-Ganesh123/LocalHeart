@@ -1,3 +1,4 @@
+import { ageOf } from '../age';
 import { gb, type Hardware, type LocalModel, type Offer } from '../api';
 
 /** Plain facts about a brain on this computer: what it is, and what it costs. */
@@ -9,6 +10,7 @@ export function ModelInfo({ o, mine, hw }: { o: Offer; mine?: LocalModel; hw: Ha
   const wps = mine && hw ? Math.round(((hw.speedGbs * 0.75) / Math.max(sizeGb, 0.1)) * 0.66) : Math.round(o.wordsPerSec);
   const budget = hw?.budgetGb ?? 0;
   const fit = mine ? (need <= 0.8 * budget && wps >= 8 ? 'great' : need <= budget && wps >= 4 ? 'ok' : 'big') : o.fit;
+  const age = ageOf(o);
   const disk = hw?.diskFreeGb ?? 0;
 
   const roomy = need <= 0.8 * budget;
@@ -35,6 +37,10 @@ export function ModelInfo({ o, mine, hw }: { o: Offer; mine?: LocalModel; hw: Ha
         <div>
           <dt>Speed</dt>
           <dd>about {wps} words a second{wps >= 8 ? <span> · replies start in seconds</span> : <span> · slower, you’ll see it think</span>}</dd>
+        </div>
+        <div>
+          <dt>Knowledge</dt>
+          <dd>{age.word ?? 'Unknown'} <span>· {age.detail}</span></dd>
         </div>
         {o.best && (
           <div>

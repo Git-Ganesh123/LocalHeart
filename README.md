@@ -82,8 +82,9 @@ Prefer a package? Get the [.deb](https://github.com/Git-Ganesh123/localheart/rel
 |  |  |
 | :-- | :-- |
 | **Chats** | One local file. Never uploaded. |
+| **Web search** | Off until you turn it on. Then only your question goes out, to the search service you pick or Wikipedia. |
 | **Voice** | Heard and spoken on your computer. Recordings are deleted right away. |
-| **Network** | Only Hugging Face, the Ollama library and GitHub. All in one file: [`net.rs`](src-tauri/src/net.rs). |
+| **Network** | Only Hugging Face, the Ollama library and GitHub, plus web search if you turn it on. All in one file: [`net.rs`](src-tauri/src/net.rs). |
 | **Offline mode** | One switch. Nothing goes out. |
 | **Tracking** | None. No accounts, no telemetry. |
 

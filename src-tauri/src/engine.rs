@@ -646,6 +646,7 @@ mod tests {
             status: "ready".into(),
             done: size,
             last_used_at: None,
+            released: None,
         };
         let mut hw = Hardware::default();
         hw.backend = "cpu".into();

@@ -1,5 +1,6 @@
 //! One local SQLite file. Nothing here ever leaves the computer.
 
+use crate::web::Looked;
 use rusqlite::{params, Connection, OptionalExtension};
 use serde::{Deserialize, Serialize};
 use std::path::Path;
@@ -28,6 +29,13 @@ pub fn open(path: &Path) -> rusqlite::Result<Connection> {
          CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY, value TEXT NOT NULL);
          UPDATE models SET status='paused' WHERE status IN ('downloading','verifying');",
     )?;
+    // Added in 0.1.16. A database that already has them says no, which is fine.
+    for add in [
+        "ALTER TABLE messages ADD COLUMN web TEXT",
+        "ALTER TABLE models ADD COLUMN released TEXT",
+    ] {
+        let _ = c.execute(add, []);
+    }
     Ok(c)
 }
 
@@ -89,9 +97,11 @@ pub struct LocalModel {
     pub status: String,
     pub done: u64,
     pub last_used_at: Option<i64>,
+    /// When a brain found by search was put online, "2025-04".
+    pub released: Option<String>,
 }
 
-const MODEL_COLS: &str = "id,catalog_id,name,real,source,repo,file,quant,size,sha256,url,path,license,color,family,params,status,done,last_used_at";
+const MODEL_COLS: &str = "id,catalog_id,name,real,source,repo,file,quant,size,sha256,url,path,license,color,family,params,status,done,last_used_at,released";
 
 fn row_model(r: &rusqlite::Row) -> rusqlite::Result<LocalModel> {
     Ok(LocalModel {
@@ -114,6 +124,7 @@ fn row_model(r: &rusqlite::Row) -> rusqlite::Result<LocalModel> {
         status: r.get(16)?,
         done: r.get::<_, i64>(17)? as u64,
         last_used_at: r.get(18)?,
+        released: r.get(19)?,
     })
 }
 
@@ -151,12 +162,12 @@ pub fn find_model(c: &Connection, source: &str, repo: &str, file: &str) -> Optio
 pub fn insert_model(c: &Connection, m: &LocalModel) -> rusqlite::Result<()> {
     c.execute(
         "INSERT OR REPLACE INTO models(id,catalog_id,name,real,source,repo,file,quant,size,sha256,url,path,
-           license,license_accepted_at,color,family,params,status,done,created_at)
-         VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?15,?16,?17,?18,?19,?20)",
+           license,license_accepted_at,color,family,params,status,done,created_at,released)
+         VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?15,?16,?17,?18,?19,?20,?21)",
         params![
             m.id, m.catalog_id, m.name, m.real, m.source, m.repo, m.file, m.quant, m.size as i64,
             m.sha256, m.url, m.path, m.license, now(), m.color, m.family as i64, m.params,
-            m.status, m.done as i64, now()
+            m.status, m.done as i64, now(), m.released
         ],
     )?;
     Ok(())
@@ -198,6 +209,8 @@ pub struct Message {
     pub role: String,
     pub content: String,
     pub meta: Option<String>,
+    /// What was looked up on the web for this answer.
+    pub web: Option<Looked>,
 }
 
 pub fn conversations(c: &Connection) -> rusqlite::Result<Vec<Conversation>> {
@@ -217,7 +230,7 @@ pub fn conversations(c: &Connection) -> rusqlite::Result<Vec<Conversation>> {
 
 pub fn messages(c: &Connection, conv: &str) -> rusqlite::Result<Vec<Message>> {
     let mut st = c.prepare(
-        "SELECT id,role,content,meta FROM messages WHERE conversation_id=?1 ORDER BY id",
+        "SELECT id,role,content,meta,web FROM messages WHERE conversation_id=?1 ORDER BY id",
     )?;
     let rows = st.query_map([conv], |r| {
         Ok(Message {
@@ -225,6 +238,9 @@ pub fn messages(c: &Connection, conv: &str) -> rusqlite::Result<Vec<Message>> {
             role: r.get(1)?,
             content: r.get(2)?,
             meta: r.get(3)?,
+            web: r
+                .get::<_, Option<String>>(4)?
+                .and_then(|s| serde_json::from_str(&s).ok()),
         })
     })?;
     rows.collect()
@@ -251,9 +267,22 @@ pub fn add_message(
     content: &str,
     meta: Option<&str>,
 ) -> rusqlite::Result<()> {
+    add_message_with(c, conv, role, content, meta, None)
+}
+
+/// A message, with what was looked up on the web for it.
+pub fn add_message_with(
+    c: &Connection,
+    conv: &str,
+    role: &str,
+    content: &str,
+    meta: Option<&str>,
+    web: Option<&Looked>,
+) -> rusqlite::Result<()> {
+    let web = web.and_then(|w| serde_json::to_string(w).ok());
     c.execute(
-        "INSERT INTO messages(conversation_id,role,content,meta,created_at) VALUES(?1,?2,?3,?4,?5)",
-        params![conv, role, content, meta, now()],
+        "INSERT INTO messages(conversation_id,role,content,meta,created_at,web) VALUES(?1,?2,?3,?4,?5,?6)",
+        params![conv, role, content, meta, now(), web],
     )?;
     c.execute(
         "UPDATE conversations SET updated_at=?2 WHERE id=?1",
@@ -269,4 +298,43 @@ pub fn delete_conversation(c: &Connection, id: &str) -> rusqlite::Result<()> {
 
 pub fn clear_chats(c: &Connection) -> rusqlite::Result<()> {
     c.execute_batch("DELETE FROM messages; DELETE FROM conversations;")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::web::Source;
+
+    /// Chats and brains from before 0.1.16 open as they were.
+    #[test]
+    fn older_databases_gain_the_new_columns() {
+        let dir = std::env::temp_dir().join(format!("lh-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("t.db");
+        {
+            let c = open(&path).unwrap();
+            c.execute_batch(
+                "ALTER TABLE messages DROP COLUMN web; ALTER TABLE models DROP COLUMN released;
+                 INSERT INTO conversations VALUES('c','t',NULL,1,1);
+                 INSERT INTO messages(conversation_id,role,content,created_at) VALUES('c','user','Hi',1);",
+            )
+            .unwrap();
+        }
+        for _ in 0..2 {
+            let c = open(&path).unwrap();
+            assert_eq!(messages(&c, "c").unwrap()[0].content, "Hi");
+            assert!(models(&c).unwrap().is_empty());
+        }
+        let c = open(&path).unwrap();
+        let web = Looked {
+            query: "q".into(),
+            by: "Tavily".into(),
+            sources: vec![Source { title: "T".into(), url: "https://example.com/".into() }],
+            note: None,
+        };
+        add_message_with(&c, "c", "assistant", "Hello", None, Some(&web)).unwrap();
+        assert_eq!(messages(&c, "c").unwrap()[1].web, Some(web));
+        drop(c);
+        let _ = std::fs::remove_dir_all(dir);
+    }
 }

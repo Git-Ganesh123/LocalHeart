@@ -25,6 +25,10 @@ export interface Offer {
   curated: boolean;
   /** Settings its makers recommend, when known. */
   best?: { temperature: number; topP: number; topK?: number; minP?: number; repeatPenalty?: number; by: string };
+  /** "2025-04": when it came out, or was put online if found by search. */
+  released?: string;
+  /** "2024-08": the newest things it learned, when its makers say. */
+  knows?: string;
   pick: FileOpt;
   fit: Fit;
   recommended: boolean;
@@ -78,6 +82,8 @@ export interface LocalModel {
   params: number;
   status: 'downloading' | 'verifying' | 'ready' | 'paused' | 'failed';
   done: number;
+  /** Put online, "2025-04", for a brain found by search. */
+  released?: string | null;
 }
 
 export interface Tune { creativity: number; length: number; memory: number; preset: string }
@@ -101,7 +107,12 @@ export interface Settings {
   eco: 'auto' | 'on' | 'off';
   safe: 'auto' | 'on' | 'off';
   crashed: boolean;
+  /** Web search: on or off, and whose key they added. Without one it uses Wikipedia. */
+  web: { on: boolean; own: string | null };
 }
+
+/** What was looked up on the web for an answer. */
+export interface Looked { query: string; by: string; sources: { title: string; url: string }[]; note: string | null }
 
 export interface Vitals {
   level: 'rest' | 'calm' | 'busy' | 'strained';
@@ -130,13 +141,14 @@ export type Heard =
   | { kind: 'lost' };
 
 export interface Conversation { id: string; title: string; modelId: string | null; updatedAt: number }
-export interface Message { id: number; role: 'user' | 'assistant'; content: string; meta: string | null }
+export interface Message { id: number; role: 'user' | 'assistant'; content: string; meta: string | null; web: Looked | null }
 
 export interface Progress { id: string; status: LocalModel['status']; done: number; total: number; speed: number; message?: string | null }
 
 export type ChatEvent =
   | { kind: 'started'; conversationId: string }
-  | { kind: 'phase'; phase: 'engine' | 'waking' | 'thinking'; progress: number | null }
+  | { kind: 'phase'; phase: 'searching' | 'engine' | 'waking' | 'thinking'; progress: number | null }
+  | { kind: 'web'; web: Looked }
   | { kind: 'token'; text: string }
   | { kind: 'replace'; text: string }
   | { kind: 'help' }
@@ -158,7 +170,7 @@ export const api = {
   pause: (id: string) => invoke<void>('pause_download', { id }),
   resume: (id: string) => invoke<void>('resume_download', { id }),
   remove: (id: string) => invoke<void>('remove_model', { id }),
-  send: (req: { conversationId: string | null; modelId: string; text: string; retry?: boolean; ephemeral?: boolean }, onEvent: (e: ChatEvent) => void) => {
+  send: (req: { conversationId: string | null; modelId: string; text: string; retry?: boolean; ephemeral?: boolean; today?: string }, onEvent: (e: ChatEvent) => void) => {
     const ch = new Channel<ChatEvent>();
     ch.onmessage = onEvent;
     return invoke<string>('send_message', { req, onEvent: ch });
@@ -185,6 +197,8 @@ export const api = {
   setTune: (tune: Tune) => invoke<void>('set_tune', { tune }),
   brainParams: (modelId: string | null, tune: Tune) => invoke<Params>('brain_params', { modelId, tune }),
   setOffline: (on: boolean) => invoke<void>('set_offline', { on }),
+  setWeb: (on: boolean) => invoke<void>('set_web', { on }),
+  setWebKey: (key: string) => invoke<void>('set_web_key', { key }),
   setOnboarded: () => invoke<void>('set_onboarded'),
   familyOn: (pin: string, age: string) => invoke<void>('family_on', { pin, age }),
   familyOff: (pin: string) => invoke<void>('family_off', { pin }),

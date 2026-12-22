@@ -20,9 +20,33 @@ Yes. No accounts, no ads, no paid tier.
 <summary><b>Does anything leave my computer?</b></summary>
 <br>
 
-Only searches and downloads, which go straight to Hugging Face, the Ollama library or GitHub. Chats never leave.
+Searches for brains and downloads, which go straight to Hugging Face, the Ollama library or GitHub.
+
+If you turn on **Search the web**, your question goes out too (see below). Otherwise chats never leave.
 
 Turn on **Offline mode** (the wifi button) to block even that.
+
+</details>
+
+<details>
+<summary><b>How does Search the web work?</b></summary>
+<br>
+
+Tap the globe by the message box. LocalHeart looks your question up, gives the best bits to your brain, and lists the pages under the answer. It works with every brain. It's off until you turn it on, and never on in Family mode, Offline mode, Quick Ask or Compare.
+
+- **What goes out:** your question, and the one before it if you're following up. It goes to the service whose key you added, [Keenable](https://docs.keenable.ai/data-privacy) or [Tavily](https://www.tavily.com/privacy), and to [Wikipedia](https://foundation.wikimedia.org/wiki/Policy:Privacy_policy) when there's no key or that finds nothing. They may keep it.
+- **What stays:** the rest of the chat, your files, memories and the brain itself.
+- **Your key:** get a free one from [Keenable](https://app.keenable.ai/console/api-keys) or [Tavily](https://app.tavily.com) and paste it in once. No card needed: when the free searches run out, it simply stops until next month. The key is kept on your computer. Without a key, it looks only on Wikipedia.
+
+Small brains can misread a page, so check the sources.
+
+</details>
+
+<details>
+<summary><b>What does "Knows up to" mean?</b></summary>
+<br>
+
+A brain stops learning before it's released. The date is the newest it learned from, as its makers say. If they don't say, you see when it was released instead. Over a year old is marked **Ageing**, over two **Outdated**.
 
 </details>
 

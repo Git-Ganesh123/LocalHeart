@@ -157,6 +157,7 @@ impl Ask {
             role: role.into(),
             content,
             meta: None,
+            web: None,
         };
         if self.task == Task::Fix {
             return vec![
@@ -558,6 +559,7 @@ mod tests {
             status: status.into(),
             done: 1,
             last_used_at: None,
+            released: None,
         }
     }
 

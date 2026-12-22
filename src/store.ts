@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import {
   api, errorText,
-  type Conversation, type Hardware, type LocalModel, type Offer, type Progress, type Settings, type Tune,
+  type Conversation, type Hardware, type LocalModel, type Looked, type Offer, type Progress, type Settings, type Tune,
 } from './api';
 
 export type Screen = 'welcome' | 'scan' | 'pick' | 'download' | 'chat' | 'learn' | 'settings';
@@ -12,6 +12,7 @@ export interface Turn {
   text: string;
   meta?: string | null;
   help?: boolean;
+  web?: Looked | null;
 }
 
 interface State {
@@ -26,7 +27,7 @@ interface State {
   conversations: Conversation[];
   convId: string | null;
   turns: Turn[];
-  busy: false | 'engine' | 'waking' | 'thinking' | 'streaming';
+  busy: false | 'searching' | 'engine' | 'waking' | 'thinking' | 'streaming';
   engineProgress: number;
   stream: string;
   error: string | null;
@@ -34,7 +35,7 @@ interface State {
   toast: string | null;
   settingsTab: SettingsTab;
   /** A sheet opened from the menu, over any screen. */
-  sheet: null | 'import';
+  sheet: null | 'import' | 'web';
 
   go: (s: Screen) => void;
   boot: () => Promise<void>;
@@ -142,7 +143,7 @@ export const useApp = create<State>((set, get) => ({
       screen: 'chat',
       panel: null,
       error: null,
-      turns: msgs.map((m) => ({ role: m.role, text: m.content, meta: m.meta, help: m.meta === 'help' })),
+      turns: msgs.map((m) => ({ role: m.role, text: m.content, meta: m.meta, help: m.meta === 'help', web: m.web })),
       activeId: models.some((m) => m.id === conv?.modelId && m.status === 'ready') ? conv!.modelId : get().activeId,
     });
   },
@@ -161,14 +162,19 @@ export const useApp = create<State>((set, get) => ({
     if (!text || busy || !activeId) return;
     set((s) => ({ turns: [...s.turns, { role: 'user', text }], busy: 'thinking', stream: '', error: null }));
     let reply = '';
+    let web: Looked | null = null;
+    const today = new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
     try {
-      const id = await api.send({ conversationId: convId, modelId: activeId, text, retry }, (e) => {
+      const id = await api.send({ conversationId: convId, modelId: activeId, text, retry, today }, (e) => {
         switch (e.kind) {
           case 'started':
             set({ convId: e.conversationId });
             break;
           case 'phase':
             set({ busy: e.phase, engineProgress: e.progress ?? 0 });
+            break;
+          case 'web':
+            web = e.web;
             break;
           case 'token':
             reply += e.text;
@@ -182,13 +188,13 @@ export const useApp = create<State>((set, get) => ({
             set((s) => ({ turns: [...s.turns, { role: 'assistant', text: '', help: true }] }));
             break;
           case 'done':
-            set((s) => ({ turns: [...s.turns, { role: 'assistant', text: reply.trim(), meta: e.meta }] }));
+            set((s) => ({ turns: [...s.turns, { role: 'assistant', text: reply.trim(), meta: e.meta, web }] }));
             break;
         }
       });
       set({ convId: id });
     } catch (e) {
-      if (reply) set((s) => ({ turns: [...s.turns, { role: 'assistant', text: reply.trim() }] }));
+      if (reply) set((s) => ({ turns: [...s.turns, { role: 'assistant', text: reply.trim(), web }] }));
       set({ error: errorText(e) });
     } finally {
       set({ busy: false, stream: '' });

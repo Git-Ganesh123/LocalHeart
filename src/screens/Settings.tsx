@@ -6,6 +6,7 @@ import { api, errorText, gb, type QuickInfo, type Storage } from '../api';
 import { REPO, SITE, checkUpdates, keyLabel } from '../actions';
 import { useApp } from '../store';
 import { pick, useVoice, voices, type Aloud } from '../voice';
+import { WebKey, toggleWeb, useWeb } from '../components/Web';
 import { VoiceSheet } from '../components/Voice';
 import { THEMES, savedTheme, setTheme, type Theme } from '../theme';
 
@@ -165,6 +166,7 @@ function General() {
   const [pin, setPin] = useState('');
   const [age, setAge] = useState(settings?.familyAge ?? '10to12');
   const [pinError, setPinError] = useState('');
+  const web = useWeb();
   const [theme, pickTheme] = useState<Theme>(savedTheme);
 
   useEffect(() => { api.storage().then(setStorage).catch(() => {}); }, []);
@@ -236,6 +238,16 @@ function General() {
           </div>
         )}
       </section>
+
+      {!fam && (
+        <section className="set-group rise" style={{ animationDelay: '50ms' }}>
+          <h2 className="label">Web search</h2>
+          <Row title="Search the web" hint="Looks things up before answering. Your question leaves this computer.">
+            <Switch on={web} label="Search the web" onClick={() => toggleWeb(!web)} />
+          </Row>
+          <WebKey />
+        </section>
+      )}
 
       <QuickAsk />
 

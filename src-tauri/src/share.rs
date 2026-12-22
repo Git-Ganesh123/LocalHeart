@@ -178,6 +178,8 @@ pub fn to_model(s: &Share, catalogue: &[Model]) -> Model {
         gated: false,
         curated: false,
         best: None,
+        released: None,
+        knows: None,
     }
 }
 

@@ -54,6 +54,12 @@ pub struct Model {
     /// The settings its makers recommend, from the model card.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub best: Option<Best>,
+    /// "2025-04": when it came out. For a search result, when it was put online.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub released: Option<String>,
+    /// "2024-08": the newest things it learned from, only when its makers say.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub knows: Option<String>,
 }
 
 /// Sampling settings a model's makers recommend in its model card or
@@ -267,6 +273,9 @@ struct HfHit {
     downloads: u64,
     #[serde(default)]
     gated: serde_json::Value,
+    /// "2025-04-28T15:03:11.000Z"
+    #[serde(rename = "createdAt")]
+    created_at: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -466,6 +475,8 @@ fn to_model(h: HfHit, files: Vec<HfFile>) -> Option<Model> {
         gated,
         curated: false,
         best: None,
+        released: h.created_at.and_then(|d| d.get(..7).map(String::from)),
+        knows: None,
     })
 }
 
@@ -727,5 +738,19 @@ mod tests {
         let h = hw(16.0);
         let o = offers(vec![by_id("nova")], &h, 4096);
         assert_eq!(o[0].model.best.as_ref().unwrap().top_k, Some(20));
+    }
+
+    /// Every brain on the shelf says how old it is, and never claims to know
+    /// things from after it came out.
+    #[test]
+    fn every_brain_has_its_dates() {
+        let month = Regex::new(r"^20\d\d-(0[1-9]|1[0-2])$").unwrap();
+        for m in bundled() {
+            let released = m.released.expect("a release month");
+            assert!(month.is_match(&released), "{}: {released}", m.id);
+            if let Some(k) = m.knows {
+                assert!(month.is_match(&k) && k <= released, "{}: {k}", m.id);
+            }
+        }
     }
 }

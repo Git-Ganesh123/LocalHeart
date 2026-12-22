@@ -705,3 +705,37 @@ html.quick, html.quick body { background: transparent; }
 .lh-voice-bar span { position: relative; font-size: 13px; }
 .set-playing { display: inline-block; width: 6px; height: 6px; margin-left: 8px; border-radius: 50%; background: var(--glow); vertical-align: 2px; animation: blink 1.2s infinite; }
 @media (prefers-reduced-motion: reduce) { .lh-wave > i { transition: none; } }
+
+/* ---------- how current a brain is ---------- */
+.age { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); }
+.age i { width: 7px; height: 7px; border-radius: 50%; background: currentColor; flex: none; }
+.age.new { color: var(--safe); }
+.age.old { color: var(--warn); }
+.age .link { margin-left: 6px; color: var(--glow); }
+.card .fit + .age { margin-top: -14px; }
+
+/* ---------- web search ---------- */
+.web-btn { border-radius: 999px; }
+.web-btn:disabled { opacity: 0.4; }
+.web-btn.on { width: auto; padding: 0 16px; display: inline-flex; align-items: center; gap: 8px; background: rgba(var(--ember-rgb), 0.12); color: var(--glow); font-size: 13.5px; font-weight: 600; }
+.private.web { background: rgba(var(--ember-rgb), 0.1); color: var(--glow); }
+.private.web svg { width: 14px; height: 14px; }
+.web-how { margin: 0; display: flex; flex-direction: column; gap: 18px; }
+.web-how dt { font-size: 14px; font-weight: 600; margin-bottom: 3px; }
+.web-how dd { margin: 0; font-size: 14px; line-height: 1.55; color: var(--muted); }
+.web-src { display: flex; flex-direction: column; gap: 8px; }
+.web-src ol { margin: 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: 6px; }
+.web-src li button { display: inline-flex; align-items: center; gap: 7px; height: 30px; max-width: 220px; padding: 0 12px 0 10px; border-radius: 999px; border: 1px solid var(--line-2); font-size: 12.5px; color: var(--soft); white-space: nowrap; overflow: hidden; transition: background 0.2s, color 0.2s; }
+.web-src li button:hover { background: var(--raised); color: var(--text); }
+.web-src li b { font-family: var(--mono); font-size: 11px; font-weight: 500; color: var(--glow); }
+.web-note { font-size: 13px; color: var(--warn); }
+.web-by { font-size: 12px; color: var(--faint); overflow-wrap: anywhere; }
+.web-key { display: flex; flex-direction: column; gap: 10px; padding: 4px 0 18px; font-size: 13px; color: var(--muted); }
+.web-key label { font-size: 14px; font-weight: 600; color: var(--text); }
+.web-key > div { display: flex; gap: 8px; }
+.web-key input { flex: 1; min-width: 0; height: 44px; padding: 0 16px; border-radius: 14px; border: 1px solid var(--line-2); background: transparent; outline: none; font-family: var(--mono); font-size: 14px; user-select: text; }
+.web-key input:focus { border-color: var(--glow); }
+.web-key .btn { height: 44px; padding: 0 22px; }
+.web-wiki { align-self: center; }
+.lh-sheet .web-key { padding: 0; }
+.web-key .link { color: var(--glow); }

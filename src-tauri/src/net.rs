@@ -16,6 +16,10 @@ const ALLOWED: &[&str] = &[
     "github.com",
     "objects.githubusercontent.com",
     "release-assets.githubusercontent.com",
+    // Search the web, only when it's on (web.rs).
+    "api.tavily.com",
+    "api.keenable.ai",
+    "en.wikipedia.org",
 ];
 
 pub static OFFLINE: AtomicBool = AtomicBool::new(false);
@@ -88,6 +92,21 @@ pub async fn get(client: &reqwest::Client, url: &str) -> Result<reqwest::Respons
         .map_err(|_| "Can't reach the internet right now.".to_string())
 }
 
+/// Sends a request that needs more than `get`, after the same checks.
+/// The answer may still be an error status.
+pub async fn send(req: reqwest::RequestBuilder) -> Result<reqwest::Response, String> {
+    online()?;
+    let (client, req) = req.build_split();
+    let req = req.map_err(|e| e.to_string())?;
+    if !host_allowed(req.url()) {
+        return Err("Blocked host".into());
+    }
+    client
+        .execute(req)
+        .await
+        .map_err(|_| "Can't reach the internet right now.".to_string())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -99,6 +118,7 @@ mod tests {
         assert!(ok("https://cas-bridge.xethub.hf.co/x"));
         assert!(ok("https://registry.ollama.ai/v2/library/x"));
         assert!(ok("http://127.0.0.1:8080/health"));
+        assert!(ok("https://api.tavily.com/search"));
         assert!(!ok("https://evil.example.com/"));
         assert!(!ok("http://huggingface.co/"));
         assert!(!ok("https://nothuggingface.co/"));
