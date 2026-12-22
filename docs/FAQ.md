@@ -32,11 +32,13 @@ Turn on **Offline mode** (the wifi button) to block even that.
 <summary><b>How does Search the web work?</b></summary>
 <br>
 
-Tap the globe by the message box. LocalHeart looks your question up, gives the best bits to your brain, and lists the pages under the answer. It works with every brain. It's off until you turn it on, and never on in Family mode, Offline mode, Quick Ask or Compare.
+Tap the globe in the sidebar, or by the message box. LocalHeart looks your question up, gives the best bits to your brain, and lists the pages under the answer. It works with every brain. It's off until you turn it on, and never on in Family mode, Offline mode, Quick Ask or Compare.
 
-- **What goes out:** your question, and the one before it if you're following up. It goes to the service whose key you added, [Keenable](https://docs.keenable.ai/data-privacy) or [Tavily](https://www.tavily.com/privacy), and to [Wikipedia](https://foundation.wikimedia.org/wiki/Policy:Privacy_policy) when there's no key or that finds nothing. They may keep it.
+- **What goes out:** your question, and the one before it if you're following up. It goes to the service whose key you added, [Keenable](https://docs.keenable.ai/data-privacy), [Tavily](https://www.tavily.com/privacy) or [Parallel](https://parallel.ai/privacy-policy), and to [Wikipedia](https://foundation.wikimedia.org/wiki/Policy:Privacy_policy) when there's no key or that finds nothing. They may keep it, and Parallel may train its AI on it.
 - **What stays:** the rest of the chat, your files, memories and the brain itself.
-- **Your key:** get a free one from [Keenable](https://app.keenable.ai/console/api-keys) or [Tavily](https://app.tavily.com) and paste it in once. No card needed: when the free searches run out, it simply stops until next month. The key is kept on your computer. Without a key, it looks only on Wikipedia.
+- **Your key:** paste it in once and every brain can use it. [Keenable](https://app.keenable.ai/console/api-keys) and [Tavily](https://app.tavily.com) are free each month with no card, and stop when that runs out. The key is kept on your computer. Without a key, it looks only on Wikipedia.
+- **Parallel can charge you:** its free amount needs a card, and it bills that card afterwards. LocalHeart counts your searches and stops at about 5,000 a month, unless you choose to go on. It can't see searches you make elsewhere with the same key.
+- **Searches left:** while web search is on, LocalHeart asks Keenable or Tavily what's left on your key. Parallel doesn't share that with apps, so its number is counted on your computer.
 
 Small brains can misread a page, so check the sources.
 

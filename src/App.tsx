@@ -2,9 +2,9 @@ import { useEffect } from 'react';
 import { UpdatePill } from './components/UpdatePill';
 import { api } from './api';
 import { Heart } from './components/Heart';
-import { IconBrains, IconChat, IconGear, IconHistory, IconLearn, IconShield, IconTeach, IconTune, IconWifi } from './components/Icons';
+import { IconBrains, IconChat, IconGear, IconGlobe, IconHistory, IconLearn, IconShield, IconTeach, IconTune, IconWifi } from './components/Icons';
 import { ImportSheet } from './components/Share';
-import { WebSheet } from './components/Web';
+import { WebSheet, useWeb } from './components/Web';
 import { run, shortcut } from './actions';
 import { Chat } from './screens/Chat';
 import { Download } from './screens/Download';
@@ -34,6 +34,11 @@ export default function App() {
     return () => { off.then((f) => f()); window.removeEventListener('keydown', keys); };
   }, []);
 
+  const web = useWeb();
+  const own = settings?.web.own;
+  // Once as the app opens, and again when the switch or the key changes.
+  useEffect(() => { useApp.getState().checkLeft(); }, [web, own]);
+
   const onboarding = screen === 'welcome' || screen === 'scan';
   const togglePanel = (p: 'tune' | 'history' | 'teach') => useApp.setState({ panel: panel === p ? null : p });
   const toggleOffline = async () => {
@@ -53,6 +58,10 @@ export default function App() {
           <button className={`icon-btn ${panel === 'history' ? 'on' : ''}`} aria-label="Past chats" title="Past chats" onClick={() => togglePanel('history')}><IconHistory /></button>
           <button className={`icon-btn ${panel === 'tune' ? 'on' : ''}`} aria-label="Tune" title="Tune" onClick={() => togglePanel('tune')}><IconTune /></button>
           <button className={`icon-btn ${panel === 'teach' ? 'on' : ''}`} aria-label="Teach it about you" title="Teach it about you" onClick={() => togglePanel('teach')}><IconTeach /></button>
+          {!settings?.family && (
+            <button className={`icon-btn ${web || sheet === 'web' ? 'on' : ''}`} aria-label={`Search the web, ${web ? 'on' : 'off'}`}
+              title="Search the web" onClick={() => useApp.setState({ sheet: 'web' })}><IconGlobe /></button>
+          )}
           <button className={`icon-btn ${screen === 'learn' ? 'on' : ''}`} aria-label="Understand these models" title="Understand these models" onClick={() => go('learn')}><IconLearn /></button>
           <div className="spacer" />
           <button className={`icon-btn ${settings?.offline ? 'on' : ''}`} aria-pressed={!!settings?.offline}

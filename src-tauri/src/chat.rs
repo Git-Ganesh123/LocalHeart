@@ -168,8 +168,7 @@ pub async fn send(
     }
 
     // Look it up first, if they turned web search on. Only the question goes out.
-    let setup = web::setup(&state.db());
-    let search = setup.on
+    let search = web::setup(&state.db()).on
         && !req.ephemeral
         && !family.enabled
         && !net::OFFLINE.load(Ordering::Relaxed)
@@ -182,6 +181,7 @@ pub async fn send(
             progress: None,
         });
         state.stop.store(false, Ordering::Relaxed);
+        let setup = web::start(&state.db());
         let before = history.iter().rev().find(|m| m.role == "user");
         let q = web::query(&text, before.map(|m| m.content.as_str()));
         let stop = async {

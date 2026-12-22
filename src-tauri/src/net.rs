@@ -19,6 +19,7 @@ const ALLOWED: &[&str] = &[
     // Search the web, only when it's on (web.rs).
     "api.tavily.com",
     "api.keenable.ai",
+    "api.parallel.ai",
     "en.wikipedia.org",
 ];
 

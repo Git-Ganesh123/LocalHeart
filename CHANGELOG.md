@@ -13,6 +13,14 @@ To release a new version:
 `npm run notes:check` (also run by CI and Release) fails if a step is missing.
 -->
 
+## 0.1.17 · 2026-12-22
+
+- **Search the web has its own button.** Tap the globe in the sidebar. Set it up once, and every brain can use it.
+- **Searches left.** A small bar under the message box shows what's left on your key, and says when it's low or used up.
+- Buttons now take you straight to the right page to get a key or top up.
+- **Bring a Parallel key.** Parallel can charge your card after its free amount, so LocalHeart stops there unless you say to go on.
+- The walkthrough now shows how searching the web works.
+
 ## 0.1.16 · 2026-12-22
 
 - **Search the web.** Tap the globe by the message box, and any brain can look things up before it answers. Sources are listed under each answer.

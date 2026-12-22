@@ -1017,6 +1017,8 @@ pub fn run() {
             speak_stop,
             web::set_web,
             web::set_web_key,
+            web::set_web_paid,
+            web::web_left,
         ])
         .build(tauri::generate_context!())
         .expect("error while running LocalHeart")
