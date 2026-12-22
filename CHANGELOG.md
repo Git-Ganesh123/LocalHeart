@@ -20,6 +20,7 @@ To release a new version:
 - Buttons now take you straight to the right page to get a key or top up.
 - **Bring a Parallel key.** Parallel can charge your card after its free amount, so LocalHeart stops there unless you say to go on.
 - The walkthrough now shows how searching the web works.
+- **Mac: opens without a warning.** LocalHeart is now signed and checked by Apple.
 
 ## 0.1.16 · 2026-12-22
 
