@@ -67,6 +67,8 @@ Add a section at the top of [`CHANGELOG.md`](CHANGELOG.md) and bump the version 
 
 Then run **Actions → Release → Run workflow**.
 
+Mac signing is set up once with `scripts/mac-signing.sh`. Forks without Apple secrets still build, unsigned.
+
 <br>
 
 ## Ground rules
