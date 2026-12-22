@@ -59,6 +59,39 @@ jobs:
           else
             echo '{}' > src-tauri/updater.conf.json
           fi
+      # Signed and notarized by Apple, so macOS opens the app without a warning.
+      # Needs the five secrets from scripts/mac-signing.sh. With none of them,
+      # the Mac app is still built, just unsigned.
+      - name: Turn on Mac signing
+        id: mac
+        if: matrix.platform == 'macos-latest'
+        env:
+          CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          ISSUER: ${{ secrets.APPLE_API_ISSUER }}
+          KEY_ID: ${{ secrets.APPLE_API_KEY }}
+          KEY: ${{ secrets.APPLE_API_KEY_P8 }}
+        run: |
+          if [ -z "$CERTIFICATE$PASSWORD$ISSUER$KEY_ID$KEY" ]; then
+            echo "::warning::No Apple secrets yet, so macOS will warn when this build is opened."
+            exit 0
+          fi
+          for name in CERTIFICATE PASSWORD ISSUER KEY_ID KEY; do
+            [ -n "${!name}" ] || { echo "::error::Apple secret missing ($name). Run scripts/mac-signing.sh again."; exit 1; }
+          done
+          key="$RUNNER_TEMP/AuthKey_$KEY_ID.p8"
+          (umask 077; printf '%s\n' "$KEY" > "$key")
+          xcrun notarytool history --key "$key" --key-id "$KEY_ID" --issuer "$ISSUER" > /dev/null
+          {
+            echo "APPLE_CERTIFICATE=$CERTIFICATE"
+            echo "APPLE_CERTIFICATE_PASSWORD=$PASSWORD"
+            # Replaces the "-" (unsigned) in tauri.conf.json.
+            echo "APPLE_SIGNING_IDENTITY=Developer ID Application"
+            echo "APPLE_API_ISSUER=$ISSUER"
+            echo "APPLE_API_KEY=$KEY_ID"
+            echo "APPLE_API_KEY_PATH=$key"
+          } >> "$GITHUB_ENV"
+          echo "signed=true" >> "$GITHUB_OUTPUT"
       - uses: tauri-apps/tauri-action@v0
         id: tauri
         env:
@@ -79,6 +112,14 @@ jobs:
           retryAttempts: 3
           # Without the key, still release, just without in-app update files.
           args: ${{ matrix.args }} --config src-tauri/updater.conf.json
+      # A build macOS would warn about fails here, so it never becomes "latest".
+      - name: Check the Mac app opens without a warning
+        if: steps.mac.outputs.signed == 'true'
+        run: |
+          app=$(ls -d src-tauri/target/*/release/bundle/macos/LocalHeart.app)
+          codesign --verify --deep --strict --verbose=2 "$app"
+          xcrun stapler validate "$app"
+          spctl --assess --type execute --verbose=2 "$app"
       # Same files under fixed names, so one link always gets the newest:
       # github.com/<owner>/<repo>/releases/latest/download/LocalHeart-Windows.exe
       - name: Add one-click download names
