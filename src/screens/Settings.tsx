@@ -5,7 +5,7 @@ import { parseNotes } from '../../scripts/notes.mjs';
 import { api, errorText, gb, type QuickInfo, type Storage } from '../api';
 import { REPO, SITE, checkUpdates, keyLabel } from '../actions';
 import { useApp } from '../store';
-import { VOICES, useVoice, type Aloud } from '../voice';
+import { pick, useVoice, voices, type Aloud } from '../voice';
 import { VoiceSheet } from '../components/Voice';
 import { THEMES, savedTheme, setTheme, type Theme } from '../theme';
 
@@ -127,7 +127,9 @@ const ALOUD: [Aloud, string][] = [['talk', 'When I talk'], ['always', 'Always'],
 function VoiceGroup() {
   const { status, aloud, voice, speaking, check, remove, setAloud, setVoice, hush } = useVoice();
   useEffect(() => { check(); return hush; }, []);
-  const ready = status?.ears && status?.mouth;
+  const mine = pick(status, voice);
+  const speaks = !!status?.[mine.part]?.ready;
+  const ready = status?.ears.ready && speaks;
   return (
     <section className="set-group rise" style={{ animationDelay: '80ms' }}>
       <h2 className="label">Voice</h2>
@@ -138,11 +140,11 @@ function VoiceGroup() {
           ))}
         </div>
       </Row>
-      <Row title="Voice" hint={status?.mouth ? 'Tap one to hear it.' : undefined}>
+      <Row title="Voice" hint={speaks ? 'Tap one to hear it.' : undefined}>
         <div className="set-seg" role="group" aria-label="Voice">
-          {VOICES.map(([id, name]) => (
-            <button key={id} className={voice === id ? 'on' : ''} aria-pressed={voice === id} onClick={() => setVoice(id)}>
-              {name}{speaking === 'sample' && voice === id && <i className="set-playing" aria-hidden="true" />}
+          {voices(status).map(({ id, name }) => (
+            <button key={id} className={mine.id === id ? 'on' : ''} aria-pressed={mine.id === id} onClick={() => setVoice(id)}>
+              {name}{speaking === 'sample' && mine.id === id && <i className="set-playing" aria-hidden="true" />}
             </button>
           ))}
         </div>
@@ -150,7 +152,7 @@ function VoiceGroup() {
       <Row title="Talk and listen" hint={!status ? ' ' : status.used ? `Runs on this computer. ${gb(status.used)} GB.` : 'Runs on this computer. One download.'}>
         {status && (ready
           ? <Sure label="Remove" sure="Tap again to remove" onConfirm={remove} />
-          : <button className="ghost" onClick={() => useVoice.setState({ sheet: 'talk', problem: '' })}>Get</button>)}
+          : <button className="ghost" onClick={() => useVoice.setState({ sheet: 'talk', next: null, problem: '' })}>Get</button>)}
       </Row>
     </section>
   );

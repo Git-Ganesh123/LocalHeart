@@ -3,17 +3,24 @@ import { Sentences } from '../scripts/speech.mjs';
 import { api, errorText, type VoicePart, type VoiceStatus } from './api';
 import { useApp } from './store';
 
-/** Four of the voice's ten speakers, by the names people see. */
-export const VOICES: [number, string][] = [[0, 'Ivy'], [2, 'Wren'], [6, 'Leo'], [8, 'Finn']];
+export type VoiceId = 'anna' | 'alba' | 'bella';
+/** The voices to pick from, and the part each one needs. */
+const VOICES: { id: VoiceId; name: string; part: 'pocket' | 'bella' }[] = [
+  { id: 'anna', name: 'Anna', part: 'pocket' },
+  { id: 'alba', name: 'Alba', part: 'pocket' },
+  { id: 'bella', name: 'Bella', part: 'bella' },
+];
+/** The ones that run on this computer. */
+export const voices = (s: VoiceStatus | null) => VOICES.filter((v) => !s || s[v.part]);
+/** The picked voice, or the first that runs here. */
+export const pick = (s: VoiceStatus | null, id: VoiceId) => voices(s).find((v) => v.id === id) ?? voices(s)[0];
+const canSpeak = (s: VoiceStatus | null, id: VoiceId) => !!s?.[pick(s, id).part]?.ready;
 /** When answers are read aloud on their own. */
 export type Aloud = 'talk' | 'always' | 'never';
 
 const saved = {
   aloud: () => (['always', 'never'].find((a) => a === localStorage.getItem('lh-aloud')) ?? 'talk') as Aloud,
-  voice: () => {
-    const v = Number(localStorage.getItem('lh-voice') ?? 0);
-    return VOICES.some(([id]) => id === v) ? v : 0;
-  },
+  voice: () => VOICES.find((v) => v.id === localStorage.getItem('lh-voice'))?.id ?? 'anna',
 };
 
 export const WAVE = 56;
@@ -26,12 +33,14 @@ interface VoiceState {
   /** Which answer is being read: its place in the chat, or 'sample' in Settings. */
   speaking: number | 'sample' | null;
   /** The download sheet: what it was opened for. */
-  sheet: null | 'talk' | 'hear';
+  sheet: null | Why;
+  /** The voice the sheet is getting, when it isn't the picked one yet. */
+  next: VoiceId | null;
   /** Download progress, 0 to 1. */
   getting: number | null;
   problem: string;
   aloud: Aloud;
-  voice: number;
+  voice: VoiceId;
 
   check: () => Promise<VoiceStatus | null>;
   get: () => Promise<void>;
@@ -43,19 +52,32 @@ interface VoiceState {
   read: (key: number | 'sample', text: string) => Promise<void>;
   hush: () => void;
   setAloud: (a: Aloud) => void;
-  setVoice: (v: number) => void;
+  setVoice: (v: VoiceId) => void;
 }
 
 const quietWave = () => Array<number>(WAVE).fill(0);
 const say = (t: string) => useApp.getState().say(t);
 
+/** Why the sheet is open: to talk, to hear an answer, or to hear one that isn't in English. */
+export type Why = 'talk' | 'hear' | 'languages';
+
 /** What a sheet has to fetch. Talking also gets the voice that answers, unless that's off. */
-export function needs(s: VoiceStatus, why: 'talk' | 'hear', aloud: Aloud): { parts: VoicePart[]; mb: number } {
-  const parts: VoicePart[] = [];
-  if (why === 'talk' && !s.ears) parts.push('ears');
-  if ((why === 'hear' || aloud !== 'never') && !s.mouth) parts.push('mouth');
-  const mb = parts.reduce((n, p) => n + (p === 'ears' ? s.earsMb : s.mouthMb), parts.length ? s.toolsMb : 0);
-  return { parts, mb };
+export function needs(s: VoiceStatus, why: Why, aloud: Aloud, voice: VoiceId): { parts: [VoicePart, number][]; mb: number } {
+  const want: VoicePart[] = why === 'languages' ? ['mouth'] : [];
+  if (why === 'talk') want.push('ears');
+  if (why === 'hear' || (why === 'talk' && aloud !== 'never')) {
+    want.push(pick(s, voice).part);
+    // Someone whose computer isn't in English will want its language too.
+    if (!navigator.language.startsWith('en')) want.push('mouth');
+  }
+  let tools = s.toolsMb;
+  const parts = want.filter((p) => !s[p]?.ready).map((p): [VoicePart, number] => {
+    // The first part that uses the shared tools brings them along.
+    const extra = p === 'pocket' ? 0 : tools;
+    tools -= extra;
+    return [p, s[p]!.mb + extra];
+  });
+  return { parts, mb: parts.reduce((n, [, mb]) => n + mb, 0) };
 }
 
 /** The last request to be quiet: nothing new is said before it has landed. */
@@ -71,7 +93,8 @@ class Reader {
   private seen = '';
   over = false;
 
-  constructor(private voice: number, private onEnd: (error?: string) => void) {}
+  /** `question` helps to tell which language the answer is in. */
+  constructor(private voice: VoiceId, private question: string, private onEnd: (error?: string) => void) {}
 
   feed(text: string, done = false) {
     if (this.over || this.ended) return;
@@ -89,7 +112,10 @@ class Reader {
     this.busy = true;
     try {
       await hushed;
-      while (!this.over && this.queue.length) await api.speak(this.queue.shift()!, this.voice);
+      while (!this.over && this.queue.length) {
+        const near = `${this.question}\n${this.seen}`.slice(-1000);
+        await api.speak(this.queue.shift()!, near, this.voice);
+      }
       if (this.over || !this.ended) return;
       await api.speakDone();
       if (!this.over) this.close();
@@ -124,14 +150,18 @@ let talked = false;
 let turn = 0;
 let deliver: (text: string) => void = () => {};
 
-function start(key: number | 'sample') {
+function start(key: number | 'sample', asked = true) {
   reader?.stop();
-  const r = new Reader(useVoice.getState().voice, (error) => {
+  const { status, voice } = useVoice.getState();
+  const question = typeof key === 'number' ? useApp.getState().turns[key - 1]?.text ?? '' : '';
+  const r = new Reader(pick(status, voice).id, question, (error) => {
     if (reader === r) {
       reader = null;
       useVoice.setState({ speaking: null });
     }
-    if (error) say(error);
+    if (error !== 'other-languages') return void (error && say(error));
+    if (asked) useVoice.setState({ sheet: 'languages', next: null, problem: '' });
+    else say('Tap Listen to add this language.');
   });
   reader = r;
   useVoice.setState({ speaking: key });
@@ -144,6 +174,7 @@ export const useVoice = create<VoiceState>((set, get) => ({
   wave: quietWave(),
   speaking: null,
   sheet: null,
+  next: null,
   getting: null,
   problem: '',
   aloud: saved.aloud(),
@@ -156,19 +187,21 @@ export const useVoice = create<VoiceState>((set, get) => ({
   },
 
   get: async () => {
-    const { sheet, status, aloud, getting } = get();
+    const { sheet, status, aloud, getting, next, voice } = get();
     if (!sheet || !status || getting !== null) return;
-    const { parts, mb } = needs(status, sheet, aloud);
+    const { parts, mb } = needs(status, sheet, aloud, next ?? voice);
     set({ getting: 0, problem: '' });
     try {
       let before = 0;
-      for (const [i, p] of parts.entries()) {
-        const share = ((p === 'ears' ? status.earsMb : status.mouthMb) + (i ? 0 : status.toolsMb)) / mb;
+      for (const [p, size] of parts) {
+        const share = size / mb;
         await api.voiceGet(p, (x) => set({ getting: before + x * share }));
         before += share;
       }
-      say(sheet === 'talk' ? 'Ready. Tap the microphone and talk.' : 'Ready. Tap Listen on any answer.');
-      set({ sheet: null });
+      await get().check();
+      set({ sheet: null, next: null });
+      if (next) get().setVoice(next);
+      else say(sheet === 'talk' ? 'Ready. Tap the microphone and talk.' : 'Ready. Tap Listen on any answer.');
     } catch (e) {
       set({ problem: errorText(e) });
       // The sheet may have been closed while it was fetching.
@@ -198,7 +231,7 @@ export const useVoice = create<VoiceState>((set, get) => ({
     set({ mic: 'opening', wave: quietWave(), problem: '' });
     const status = await get().check();
     if (turn !== mine) return;
-    if (!status?.ears) return set({ mic: 'off', sheet: 'talk' });
+    if (!status?.ears.ready) return set({ mic: 'off', sheet: 'talk', next: null });
     deliver = onText;
     try {
       await api.listenStart((e) => {
@@ -247,7 +280,7 @@ export const useVoice = create<VoiceState>((set, get) => ({
   read: async (key, text) => {
     if (get().speaking === key) return get().hush();
     const status = await get().check();
-    if (!status?.mouth) return set({ sheet: 'hear', problem: '' });
+    if (!canSpeak(status, get().voice)) return set({ sheet: 'hear', next: null, problem: '' });
     start(key).feed(text, true);
   },
 
@@ -259,11 +292,15 @@ export const useVoice = create<VoiceState>((set, get) => ({
   },
 
   setVoice: (voice) => {
-    localStorage.setItem('lh-voice', String(voice));
+    const { status } = get();
+    const { name, part } = pick(status, voice);
+    // Already using voice: get this one too before switching to it.
+    if (status?.used && !status[part]?.ready) return set({ sheet: 'hear', next: voice, problem: '' });
+    localStorage.setItem('lh-voice', voice);
     set({ voice });
-    if (get().status?.mouth) {
+    if (canSpeak(status, voice)) {
       get().hush();
-      get().read('sample', `Hi, I’m ${VOICES.find(([id]) => id === voice)![1]}. This is how I sound.`);
+      get().read('sample', `Hi, I’m ${name}. This is how I sound.`);
     }
   },
 }));
@@ -283,7 +320,7 @@ useApp.subscribe((s, p) => {
     live = null;
     const wanted = v.aloud === 'always' || (v.aloud === 'talk' && talked);
     // The answer will land right after the message that was just added.
-    if (wanted && v.status?.mouth) live = start(s.turns.length);
+    if (wanted && canSpeak(v.status, v.voice)) live = start(s.turns.length, false);
     return;
   }
   if (typeof v.speaking === 'number' && s.turns !== p.turns && s.turns.length < p.turns.length) v.hush();
