@@ -4,6 +4,7 @@ import { api } from './api';
 import { Heart } from './components/Heart';
 import { IconBrains, IconChat, IconGear, IconHistory, IconLearn, IconShield, IconTeach, IconTune, IconWifi } from './components/Icons';
 import { ImportSheet } from './components/Share';
+import { WebSheet } from './components/Web';
 import { run, shortcut } from './actions';
 import { Chat } from './screens/Chat';
 import { Download } from './screens/Download';
@@ -77,6 +78,7 @@ export default function App() {
         {panel === 'history' && <History />}
         {panel === 'teach' && <Teach />}
         {sheet === 'import' && <ImportSheet onClose={() => useApp.setState({ sheet: null })} />}
+        {sheet === 'web' && <WebSheet />}
         {toast && <div className="toast" role="status">{toast}</div>}
         {settings && !onboarding && <UpdatePill offline={settings.offline} version={settings.version} />}
       </main>

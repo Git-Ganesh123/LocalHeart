@@ -2,7 +2,7 @@
 
 use crate::quick::{self, Ask};
 use crate::settings::{self, FAMILY_PRESETS};
-use crate::{db, engine, AppState};
+use crate::{db, engine, net, web, AppState};
 
 use futures_util::StreamExt;
 use serde::{Deserialize, Serialize};
@@ -24,6 +24,9 @@ pub struct SendRequest {
     /// Brain vs brain: answer this one question, keep no history, save nothing.
     #[serde(default)]
     pub ephemeral: bool,
+    /// The date where the person is, as they'd write it.
+    #[serde(default)]
+    pub today: String,
     /// Set only by Quick Ask.
     #[serde(skip)]
     pub quick: Option<Ask>,
@@ -37,6 +40,7 @@ impl SendRequest {
             text,
             retry: false,
             ephemeral: true,
+            today: String::new(),
             quick: Some(ask),
         }
     }
@@ -52,10 +56,14 @@ pub enum ChatEvent {
     Started {
         conversation_id: String,
     },
-    /// engine (first-time setup), waking (loading the model), thinking
+    /// searching (the web), engine (first-time setup), waking (loading the model), thinking
     Phase {
         phase: String,
         progress: Option<f32>,
+    },
+    /// What was looked up, before the answer starts.
+    Web {
+        web: web::Looked,
     },
     Token {
         text: String,
@@ -156,6 +164,37 @@ pub async fn send(
                 );
             }
             return Ok(conv);
+        }
+    }
+
+    // Look it up first, if they turned web search on. Only the question goes out.
+    let setup = web::setup(&state.db());
+    let search = setup.on
+        && !req.ephemeral
+        && !family.enabled
+        && !net::OFFLINE.load(Ordering::Relaxed)
+        && !web::small_talk(&text);
+    let mut looked = None;
+    let mut hits = vec![];
+    if search {
+        let _ = ch.send(ChatEvent::Phase {
+            phase: "searching".into(),
+            progress: None,
+        });
+        state.stop.store(false, Ordering::Relaxed);
+        let before = history.iter().rev().find(|m| m.role == "user");
+        let q = web::query(&text, before.map(|m| m.content.as_str()));
+        let stop = async {
+            while !stopped() {
+                tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+            }
+        };
+        tokio::select! {
+            (l, h) = web::look(&state.http, &setup, &q) => {
+                looked = Some(l);
+                hits = h;
+            }
+            _ = stop => return Ok(conv),
         }
     }
 
@@ -277,6 +316,20 @@ pub async fn send(
     if !personal.is_empty() {
         system = format!("{system}\n\n{personal}");
     }
+    // Up to half the chat memory for the web. A question it can't fit beside
+    // is answered from memory.
+    let mut asked = quick.map_or(text.clone(), |q| q.prompt(&text));
+    if let Some(l) = looked.as_mut() {
+        let free = room.saturating_sub(system.len() + text.len() + 400);
+        let most = (free / 2).min(if eco { 2000 } else { usize::MAX });
+        if !hits.is_empty() && most >= 300 {
+            (asked, l.sources) = web::prompt(&text, &req.today, &hits, most, model.params < 2.0);
+            room = room.saturating_sub(asked.len() - text.len());
+        } else if !hits.is_empty() {
+            l.note = Some("No room for web results. Try a shorter message, or more Memory in Tune.".into());
+        }
+        let _ = ch.send(ChatEvent::Web { web: l.clone() });
+    }
     let mut sources: Vec<String> = vec![];
     if about.use_files {
         // At most about a third of the chat memory, so answers stay quick.
@@ -294,8 +347,7 @@ pub async fn send(
             system = format!("{system}\n\n{notes}");
         }
     }
-    let text = quick.map_or(text.clone(), |q| q.prompt(&text));
-    room = room.saturating_sub(system.len() + text.len());
+    room = room.saturating_sub(system.len() + quick.map_or(text.len(), |_| asked.len()));
     let mut messages = vec![json!({"role": "system", "content": system})];
     let recent: Vec<_> = history
         .into_iter()
@@ -314,7 +366,7 @@ pub async fn send(
     for m in recent.into_iter().rev() {
         messages.push(json!({"role": m.role, "content": m.content}));
     }
-    messages.push(json!({"role": "user", "content": text}));
+    messages.push(json!({"role": "user", "content": asked}));
 
     let body = json!({
         "messages": messages,
@@ -411,7 +463,14 @@ pub async fn send(
         eng.stop().await;
         drop(eng);
         if !full.trim().is_empty() && !req.ephemeral {
-            let _ = db::add_message(&state.db(), &conv, "assistant", full.trim(), None);
+            let _ = db::add_message_with(
+                &state.db(),
+                &conv,
+                "assistant",
+                full.trim(),
+                None,
+                looked.as_ref(),
+            );
         }
         return Err(guard_or(&state, &model.name));
     }
@@ -437,7 +496,14 @@ pub async fn send(
         meta = format!("{meta} · from {}", sources.join(", "));
     }
     if !req.ephemeral {
-        let _ = db::add_message(&state.db(), &conv, "assistant", full.trim(), Some(&meta));
+        let _ = db::add_message_with(
+            &state.db(),
+            &conv,
+            "assistant",
+            full.trim(),
+            Some(&meta),
+            looked.as_ref(),
+        );
     }
     let _ = ch.send(ChatEvent::Done { meta });
     Ok(conv)

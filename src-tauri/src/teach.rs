@@ -229,7 +229,8 @@ pub fn add(c: &mut Connection, path: &Path, text: &str) -> Result<Doc, String> {
     })
 }
 
-const SKIP: &[&str] = &[
+/// Words that say nothing about what a question is about.
+pub const SKIP: &[&str] = &[
     "the", "and", "for", "are", "but", "not", "you", "your", "with", "that", "this", "what",
     "when", "where", "which", "who", "how", "why", "can", "could", "would", "should", "about",
     "from", "have", "has", "was", "were", "will", "into", "does", "did", "tell", "please", "give",

@@ -201,6 +201,7 @@ pub async fn start(app: AppHandle, req: Request) -> Result<LocalModel, String> {
         status: "downloading".into(),
         done: have,
         last_used_at: None,
+        released: req.model.released.clone(),
     };
     db::insert_model(&state.db(), &m).map_err(|e| e.to_string())?;
     spawn(app.clone(), m.clone());
@@ -518,6 +519,7 @@ mod tests {
                 status: "paused".into(),
                 done: 0,
                 last_used_at: None,
+                released: None,
             };
             db::insert_model(&c, &m).unwrap();
             let found = db::find_model(&c, "hf", "org/x", "f.gguf").unwrap();

@@ -22,6 +22,7 @@ export const IconWifi = ({ off }: { off?: boolean }) => (
   </Svg>
 );
 export const IconMic = () => <Svg><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3" /></Svg>;
+export const IconGlobe = () => <Svg size={20} sw={1.8}><circle cx="12" cy="12" r="9" /><path d="M3 12h18M12 3c2.6 2.6 3.9 5.6 3.9 9s-1.3 6.4-3.9 9c-2.6-2.6-3.9-5.6-3.9-9S9.4 5.6 12 3z" /></Svg>;
 export const IconArrow = () => <Svg size={18} sw={2}><path d="M5 12h14M13 6l6 6-6 6" /></Svg>;
 export const IconBack = () => <Svg size={18} sw={2}><path d="M19 12H5M11 6l-6 6 6 6" /></Svg>;
 export const IconUp = () => <Svg size={18} sw={2.2}><path d="M12 19V5M6 11l6-6 6 6" /></Svg>;

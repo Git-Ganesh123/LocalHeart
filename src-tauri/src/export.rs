@@ -19,6 +19,14 @@ pub fn markdown(conv: &Conversation, brain: Option<&str>, msgs: &[Message]) -> S
             brain.unwrap_or("AI")
         };
         out.push_str(&format!("**{}**\n\n{}\n\n", one_line(who), m.content.trim()));
+        let sources = m.web.iter().flat_map(|w| &w.sources);
+        let list: Vec<String> = sources
+            .enumerate()
+            .map(|(i, s)| format!("[{}] {} <{}>", i + 1, one_line(&s.title), s.url))
+            .collect();
+        if !list.is_empty() {
+            out.push_str(&format!("Sources:\n\n{}\n\n", list.join("  \n")));
+        }
     }
     out.trim_end().to_string() + "\n"
 }
@@ -72,6 +80,7 @@ mod tests {
             role: role.into(),
             content: content.into(),
             meta: meta.map(Into::into),
+            web: None,
         }
     }
 
@@ -96,6 +105,18 @@ mod tests {
             md,
             "# Why is the sky blue?\n\n_Chat with Sunny in LocalHeart_\n\n**You**\n\nWhy is the sky blue?\n\n**Sunny**\n\nLight scatters.\n"
         );
+    }
+
+    #[test]
+    fn web_sources_are_saved_too() {
+        let conv = Conversation { id: "c".into(), title: "T".into(), model_id: None, updated_at: 0 };
+        let mut m = msg("assistant", "Yes [1].", None);
+        m.web = Some(crate::web::Looked {
+            sources: vec![crate::web::Source { title: "A page".into(), url: "https://example.com/".into() }],
+            ..Default::default()
+        });
+        let md = markdown(&conv, None, &[m]);
+        assert!(md.ends_with("Yes [1].\n\nSources:\n\n[1] A page <https://example.com/>\n"), "{md}");
     }
 
     #[test]

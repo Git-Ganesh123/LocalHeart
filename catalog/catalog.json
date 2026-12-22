@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated": "2026-12-20",
+  "updated": "2026-12-22",
   "models": [
     {
       "id": "seed",
@@ -56,7 +56,8 @@
         "temperature": 0.2,
         "topP": 0.9,
         "by": "Hugging Face"
-      }
+      },
+      "released": "2024-10"
     },
     {
       "id": "pebble",
@@ -115,7 +116,8 @@
         "topK": 20,
         "minP": 0.0,
         "by": "Qwen"
-      }
+      },
+      "released": "2025-04"
     },
     {
       "id": "dot",
@@ -174,7 +176,9 @@
         "topK": 64,
         "minP": 0.0,
         "by": "Google"
-      }
+      },
+      "released": "2025-03",
+      "knows": "2024-08"
     },
     {
       "id": "bean",
@@ -224,7 +228,9 @@
         "temperature": 0.6,
         "topP": 0.9,
         "by": "Meta"
-      }
+      },
+      "released": "2024-09",
+      "knows": "2023-12"
     },
     {
       "id": "tinker",
@@ -282,7 +288,8 @@
         "topK": 20,
         "repeatPenalty": 1.1,
         "by": "Qwen"
-      }
+      },
+      "released": "2024-09"
     },
     {
       "id": "spark",
@@ -341,7 +348,8 @@
         "topK": 20,
         "minP": 0.0,
         "by": "Qwen"
-      }
+      },
+      "released": "2025-04"
     },
     {
       "id": "grain",
@@ -393,7 +401,9 @@
         }
       ],
       "color": "#E6C79C",
-      "rank": 4
+      "rank": 4,
+      "released": "2025-04",
+      "knows": "2024-04"
     },
     {
       "id": "hop",
@@ -451,7 +461,9 @@
         "temperature": 0.6,
         "topP": 0.95,
         "by": "Hugging Face"
-      }
+      },
+      "released": "2025-07",
+      "knows": "2025-06"
     },
     {
       "id": "swift",
@@ -484,7 +496,9 @@
         "temperature": 0.6,
         "topP": 0.9,
         "by": "Meta"
-      }
+      },
+      "released": "2024-09",
+      "knows": "2023-12"
     },
     {
       "id": "quill",
@@ -536,7 +550,9 @@
         }
       ],
       "color": "#7FB2FF",
-      "rank": 6
+      "rank": 6,
+      "released": "2025-02",
+      "knows": "2024-06"
     },
     {
       "id": "pip",
@@ -596,7 +612,9 @@
         "topK": 64,
         "minP": 0.0,
         "by": "Google"
-      }
+      },
+      "released": "2025-03",
+      "knows": "2024-08"
     },
     {
       "id": "nova",
@@ -657,7 +675,8 @@
         "topK": 20,
         "minP": 0.0,
         "by": "Qwen"
-      }
+      },
+      "released": "2025-08"
     },
     {
       "id": "breeze",
@@ -685,7 +704,8 @@
         }
       ],
       "color": "#8DB8FF",
-      "rank": 6
+      "rank": 6,
+      "released": "2024-05"
     },
     {
       "id": "byte",
@@ -743,7 +763,8 @@
         "topK": 20,
         "repeatPenalty": 1.1,
         "by": "Qwen"
-      }
+      },
+      "released": "2024-09"
     },
     {
       "id": "fern",
@@ -804,7 +825,9 @@
         "topK": 64,
         "minP": 0.0,
         "by": "Google"
-      }
+      },
+      "released": "2025-06",
+      "knows": "2024-06"
     },
     {
       "id": "harbor",
@@ -861,7 +884,9 @@
         "temperature": 0.6,
         "topP": 0.9,
         "by": "Meta"
-      }
+      },
+      "released": "2024-07",
+      "knows": "2023-12"
     },
     {
       "id": "sage",
@@ -916,7 +941,8 @@
         "topK": 20,
         "minP": 0.0,
         "by": "Qwen"
-      }
+      },
+      "released": "2025-04"
     },
     {
       "id": "forge",
@@ -968,7 +994,9 @@
         }
       ],
       "color": "#D9A066",
-      "rank": 7
+      "rank": 7,
+      "released": "2025-04",
+      "knows": "2024-04"
     },
     {
       "id": "muse",
@@ -1028,7 +1056,9 @@
         "topK": 64,
         "minP": 0.0,
         "by": "Google"
-      }
+      },
+      "released": "2025-03",
+      "knows": "2024-08"
     },
     {
       "id": "atlas",
@@ -1082,7 +1112,8 @@
         "topK": 20,
         "minP": 0.0,
         "by": "Qwen"
-      }
+      },
+      "released": "2025-04"
     },
     {
       "id": "orbit",
@@ -1147,7 +1178,9 @@
         "temperature": 1.0,
         "topP": 1.0,
         "by": "OpenAI"
-      }
+      },
+      "released": "2025-08",
+      "knows": "2024-06"
     },
     {
       "id": "vista",
@@ -1206,7 +1239,9 @@
         "temperature": 0.15,
         "topP": 1.0,
         "by": "Mistral"
-      }
+      },
+      "released": "2025-06",
+      "knows": "2023-10"
     },
     {
       "id": "comet",
@@ -1268,7 +1303,8 @@
         "topK": 20,
         "minP": 0.0,
         "by": "Qwen"
-      }
+      },
+      "released": "2025-07"
     },
     {
       "id": "oracle",
@@ -1321,7 +1357,8 @@
         "topK": 20,
         "minP": 0.0,
         "by": "Qwen"
-      }
+      },
+      "released": "2025-04"
     },
     {
       "id": "titan",
@@ -1359,7 +1396,9 @@
         "temperature": 0.6,
         "topP": 0.9,
         "by": "Meta"
-      }
+      },
+      "released": "2024-12",
+      "knows": "2023-12"
     }
   ]
 }

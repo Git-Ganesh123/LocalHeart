@@ -1,6 +1,6 @@
 [package]
 name = "localheart"
-version = "0.1.15"
+version = "0.1.16"
 description = "Your own AI, on your computer."
 authors = ["Ganesh"]
 license = "MIT"
