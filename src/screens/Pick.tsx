@@ -1,6 +1,7 @@
 import { openUrl } from '@tauri-apps/plugin-opener';
 import { useMemo, useState } from 'react';
 import { api, errorText, gb, type LocalModel, type Offer } from '../api';
+import { Fit } from '../components/Fit';
 import { Heart } from '../components/Heart';
 import { ModelInfo } from '../components/ModelInfo';
 import { ImportSheet, ShareSheet } from '../components/Share';
@@ -16,8 +17,6 @@ const FILTERS = [
   ['stories', 'Stories'],
   ['mine', 'Yours'],
 ] as const;
-
-const FIT = { great: 'Runs great', ok: 'Runs okay', big: 'Too big for this computer' };
 
 export function Pick() {
   const { offers, models, settings, hardware, getModel, useModel, go } = useApp();
@@ -128,7 +127,6 @@ export function Pick() {
       <div className="grid">
         {shown.map((o, i) => {
           const m = mineFor(o);
-          const age = ageOf(o);
           return (
             <button
               key={o.id}
@@ -146,8 +144,8 @@ export function Pick() {
                 <span className="name">{o.name}</span>
                 <span className="tag">{o.tagline}</span>
               </div>
-              <span className={`fit ${o.fit}`}><i />{FIT[o.fit]}</span>
-              <span className={`age ${age.tone}`}><i />{age.text}{age.word && ` · ${age.word}`}</span>
+              <Fit o={o} hw={hardware} />
+              <span className="age">{ageOf(o).text}</span>
               <div className="foot"><span>{o.real}</span><span>{gb(o.pick.size)} GB</span></div>
             </button>
           );
@@ -160,7 +158,7 @@ export function Pick() {
           }}>
             <div className="top"><Heart size={52} color={m.color} mode="still" /><span className="badge mine">{m.status === 'ready' ? 'YOURS' : 'PAUSED'}</span></div>
             <div><span className="name">{m.name}</span><span className="tag">{m.real}</span></div>
-            <span className={`age ${ageOfMine(m, offers).tone}`}><i />{ageOfMine(m, offers).text}</span>
+            <span className="age">{ageOfMine(m, offers).text}</span>
             <div className="foot"><span>{m.quant}</span><span>{gb(m.size)} GB</span></div>
           </button>
         ))}

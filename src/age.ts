@@ -5,10 +5,9 @@ import type { LocalModel, Offer } from './api';
  *  one found by search, when it was put online. */
 export interface Age {
   text: string;
-  /** Recent: under a year. Ageing: one to two. Outdated: over two. */
-  word: 'Recent' | 'Ageing' | 'Outdated' | null;
-  tone: 'new' | 'mid' | 'old' | 'none';
   detail: string;
+  /** A year old or more, or no date: worth offering a web search. Never said as a verdict. */
+  old: boolean;
 }
 
 const month = (ym: string, style: 'short' | 'long') => {
@@ -19,18 +18,17 @@ const month = (ym: string, style: 'short' | 'long') => {
 export function ageOf(d: { released?: string | null; knows?: string | null; curated: boolean }, now = new Date()): Age {
   const from = d.knows ?? d.released;
   if (!from || !/^20\d\d-(0[1-9]|1[0-2])$/.test(from)) {
-    return { text: 'Age unknown', word: null, tone: 'none', detail: 'No date listed, so its news may be old.' };
+    return { text: 'No date listed', old: true, detail: 'No date listed' };
   }
   const [y, m] = from.split('-').map(Number);
-  const months = (now.getFullYear() - y) * 12 + now.getMonth() + 1 - m;
-  const [word, tone] = months >= 24 ? (['Outdated', 'old'] as const) : months >= 12 ? (['Ageing', 'mid'] as const) : (['Recent', 'new'] as const);
+  const old = (now.getFullYear() - y) * 12 + now.getMonth() + 1 - m >= 12;
   if (d.knows) {
-    return { text: `Knows up to ${month(from, 'short')}`, word, tone, detail: `up to ${month(from, 'long')}, say its makers. Nothing newer.` };
+    return { text: `Knows up to ${month(from, 'short')}`, old, detail: `Up to ${month(from, 'long')}` };
   }
   if (d.curated) {
-    return { text: `Released ${month(from, 'short')}`, word, tone, detail: `released ${month(from, 'long')}. Its makers don't say how recent its knowledge is, but it's older than that.` };
+    return { text: `Released ${month(from, 'short')}`, old, detail: `Up to some time before ${month(from, 'long')}, when it was released` };
   }
-  return { text: `Online since ${month(from, 'short')}`, word, tone, detail: `put online ${month(from, 'long')}. What it knows is older than that.` };
+  return { text: `Online since ${month(from, 'short')}`, old, detail: `Up to some time before ${month(from, 'long')}, when it was put online` };
 }
 
 /** The same for a brain you have. */

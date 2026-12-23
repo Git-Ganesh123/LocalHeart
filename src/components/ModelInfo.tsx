@@ -40,7 +40,7 @@ export function ModelInfo({ o, mine, hw }: { o: Offer; mine?: LocalModel; hw: Ha
         </div>
         <div>
           <dt>Knowledge</dt>
-          <dd>{age.word ?? 'Unknown'} <span>· {age.detail}</span></dd>
+          <dd>{age.detail}{o.knows && <span> · as its makers say</span>}</dd>
         </div>
         {o.best && (
           <div>

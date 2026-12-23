@@ -3,6 +3,7 @@ import { openUrl } from '@tauri-apps/plugin-opener';
 import { useEffect, useState } from 'react';
 import { api, errorText, gb, type LocalModel, type Offer, type Tune } from '../api';
 import { useApp } from '../store';
+import { Fit } from './Fit';
 import { Heart } from './Heart';
 import { IconClose, IconDown } from './Icons';
 
@@ -91,11 +92,9 @@ export function ShareSheet({ offer, mine, onClose }: { offer: Offer; mine?: Loca
   );
 }
 
-const FIT = { great: 'Runs great', ok: 'Runs okay', big: 'Too big for this computer' };
-
 /** Open a brain a friend shared: paste the link, or open the file. */
 export function ImportSheet({ onClose, start = '' }: { onClose: () => void; start?: string }) {
-  const { models, getModel, useModel, saveTune, settings } = useApp();
+  const { models, getModel, useModel, saveTune, settings, hardware } = useApp();
   const [text, setText] = useState(start);
   const [err, setErr] = useState('');
   const [got, setGot] = useState<{ offer: Offer; tune: Tune | null } | null>(null);
@@ -147,7 +146,7 @@ export function ImportSheet({ onClose, start = '' }: { onClose: () => void; star
             <Heart size={56} color={o.color} />
             <div><b>{o.name}</b><small className="mono">{o.real} · {o.pick.quant} · {gb(o.pick.size)} GB</small></div>
           </div>
-          <span className={`fit ${o.fit}`}><i />{FIT[o.fit as keyof typeof FIT]}</span>
+          <Fit o={o} hw={hardware} />
           {o.summary && <p className="muted" style={{ fontSize: 14 }}>{o.summary}</p>}
           {got?.tune && !settings?.family && (
             <button className={`switch-row ${useTune ? 'on' : ''}`} role="switch" aria-checked={useTune} onClick={() => setUseTune(!useTune)}>

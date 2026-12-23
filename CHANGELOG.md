@@ -13,6 +13,11 @@ To release a new version:
 `npm run notes:check` (also run by CI and Release) fails if a step is missing.
 -->
 
+## 0.1.18 · 2026-12-23
+
+- **Know what to expect.** Under "Runs great", each brain now says how fast it replies and how much memory it uses on your computer.
+- Brains show just the date they know up to, without a label.
+
 ## 0.1.17 · 2026-12-22
 
 - **Search the web has its own button.** Tap the globe in the sidebar. Set it up once, and every brain can use it.
