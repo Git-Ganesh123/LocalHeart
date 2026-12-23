@@ -2,6 +2,22 @@
 
 <br>
 
+## Why I built this
+
+**AI should be accessible to everyone.**
+
+I'm not the smartest cookie myself. I've spent the past couple of months learning to run my own model and tune my own agents, and eventually had to upgrade my device because of incompatibility issues. Along the way, I learned that running a personal model offline is a lot more restricted to hardcore coders than I first thought.
+
+**LocalHeart fixes that.**
+
+- **Know what fits.** It checks your computer and shows which AIs run great, before you download.
+- **No jargon.** Pick an AI, tap download, chat. Tune it with plain sliders.
+- **Private.** Your chats stay on your computer.
+- **Works offline.** Once an AI is downloaded, you don't need the internet.
+- **Free and open source.** No account, no subscription.
+
+<br>
+
 <p align="center">
 <a href="https://github.com/Git-Ganesh123/localheart/releases/latest/download/LocalHeart-Mac-AppleChip.dmg"><img src=".github/assets/dl-mac-apple.png" height="77" alt="Download for Mac (Apple chip)"></a>
 <a href="https://github.com/Git-Ganesh123/localheart/releases/latest/download/LocalHeart-Mac-Intel.dmg"><img src=".github/assets/dl-mac-intel.png" height="77" alt="Download for Mac (Intel)"></a>
