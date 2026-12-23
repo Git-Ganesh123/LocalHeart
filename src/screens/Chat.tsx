@@ -186,9 +186,9 @@ export function Chat() {
                   </button>
                 ))}
               </div>
-              <p className={`age rise ${age.tone}`} style={{ animationDelay: '.34s' }}>
-                <i />{age.text}{age.word && ` · ${age.word}`}
-                {!web && !settings?.family && age.tone !== 'new' && <button className="link" onClick={() => toggleWeb(true)}>Search the web</button>}
+              <p className="age rise" style={{ animationDelay: '.34s' }}>
+                {age.text}
+                {!web && !settings?.family && age.old && <button className="link" onClick={() => toggleWeb(true)}>Search the web</button>}
               </p>
               <p className="ai-note rise" style={{ animationDelay: '.4s' }}>You're chatting with an AI. It can make mistakes.</p>
             </div>

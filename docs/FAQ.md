@@ -48,7 +48,7 @@ Small brains can misread a page, so check the sources.
 <summary><b>What does "Knows up to" mean?</b></summary>
 <br>
 
-A brain stops learning before it's released. The date is the newest it learned from, as its makers say. If they don't say, you see when it was released instead. Over a year old is marked **Ageing**, over two **Outdated**.
+A brain stops learning before it's released. The date is the newest it learned from, as its makers say. If they don't say, you see when it was released instead.
 
 </details>
 

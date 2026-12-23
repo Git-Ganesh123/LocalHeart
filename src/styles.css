@@ -242,8 +242,9 @@ main { flex: 1; min-width: 0; position: relative; display: flex; flex-direction:
 .card .tag { font-size: 14px; color: var(--soft); }
 .badge { font-family: var(--mono); font-size: 10.5px; letter-spacing: 0.1em; padding: 5px 9px; border-radius: 999px; background: rgba(var(--ember-rgb), 0.12); color: var(--glow); }
 .badge.mine { background: rgba(var(--safe-rgb), 0.1); color: var(--safe); }
-.fit { display: flex; align-items: center; gap: 8px; font-size: 13px; }
-.fit i { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.fit { display: flex; align-items: baseline; gap: 8px; font-size: 13px; }
+.fit i { width: 7px; height: 7px; border-radius: 50%; background: currentColor; flex: none; transform: translateY(-1px); }
+.fit small { display: block; margin-top: 4px; font-size: 13px; line-height: 1.5; color: var(--soft); }
 .fit.great { color: var(--safe); }
 .fit.ok { color: var(--warn); }
 .fit.big { color: var(--faint); }
@@ -708,11 +709,8 @@ html.quick, html.quick body { background: transparent; }
 
 /* ---------- how current a brain is ---------- */
 .age { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); }
-.age i { width: 7px; height: 7px; border-radius: 50%; background: currentColor; flex: none; }
-.age.new { color: var(--safe); }
-.age.old { color: var(--warn); }
 .age .link { margin-left: 6px; color: var(--glow); }
-.card .fit + .age { margin-top: -14px; }
+.card .fit + .age { margin-top: -12px; padding-left: 15px; }
 
 /* ---------- web search ---------- */
 .web-btn { border-radius: 999px; }
