@@ -4,6 +4,7 @@ import { api } from './api';
 import { Heart } from './components/Heart';
 import { IconBrains, IconChat, IconGear, IconGlobe, IconHistory, IconLearn, IconShield, IconTeach, IconTune, IconWifi } from './components/Icons';
 import { ImportSheet } from './components/Share';
+import { OwnSheet } from './components/Own';
 import { WebSheet, useWeb } from './components/Web';
 import { run, shortcut } from './actions';
 import { Chat } from './screens/Chat';
@@ -19,7 +20,7 @@ import { Welcome } from './screens/Welcome';
 import { useApp } from './store';
 
 export default function App() {
-  const { screen, panel, toast, settings, sheet, boot, go, openSettings } = useApp();
+  const { screen, panel, toast, settings, sheet, ownPath, boot, go, openSettings } = useApp();
   useEffect(() => {
     boot();
   }, [boot]);
@@ -31,7 +32,12 @@ export default function App() {
       if (a) { e.preventDefault(); run(a); }
     };
     window.addEventListener('keydown', keys);
-    return () => { off.then((f) => f()); window.removeEventListener('keydown', keys); };
+    // A model file dropped anywhere on the window.
+    const drop = api.onDrop((paths) => {
+      const ownPath = paths.find((p) => /\.gguf$/i.test(p));
+      if (ownPath && !['welcome', 'scan'].includes(useApp.getState().screen)) useApp.setState({ sheet: 'own', ownPath, panel: null });
+    });
+    return () => { off.then((f) => f()); drop.then((f) => f()); window.removeEventListener('keydown', keys); };
   }, []);
 
   const web = useWeb();
@@ -87,6 +93,7 @@ export default function App() {
         {panel === 'history' && <History />}
         {panel === 'teach' && <Teach />}
         {sheet === 'import' && <ImportSheet onClose={() => useApp.setState({ sheet: null })} />}
+        {sheet === 'own' && <OwnSheet start={ownPath} />}
         {sheet === 'web' && <WebSheet />}
         {toast && <div className="toast" role="status">{toast}</div>}
         {settings && !onboarding && <UpdatePill offline={settings.offline} version={settings.version} />}

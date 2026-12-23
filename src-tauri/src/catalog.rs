@@ -312,6 +312,11 @@ fn quant_re() -> &'static Regex {
     })
 }
 
+/// "Qwen3-8B-Q4_K_M.gguf" -> "Q4_K_M"
+pub fn quant(file: &str) -> Option<String> {
+    Some(quant_re().captures(file)?.get(1)?.as_str().to_uppercase())
+}
+
 fn params_re() -> &'static Regex {
     static R: OnceLock<Regex> = OnceLock::new();
     R.get_or_init(|| Regex::new(r"(?i)(?:^|[-_ ])(\d+(?:\.\d+)?)[bB](?:$|[-_ ])").unwrap())
@@ -335,7 +340,8 @@ pub fn friendly(repo: &str) -> String {
     }
     // Drop a leading "Org_" copy prefix.
     if let Some((a, b)) = s.split_once('_') {
-        if !a.is_empty() && b.to_lowercase().starts_with(&a.to_lowercase()[..1]) {
+        let first = |s: &str| s.chars().next().map(|c| c.to_ascii_lowercase());
+        if !a.is_empty() && first(a) == first(b) {
             s = b.to_string();
         }
     }
@@ -360,7 +366,7 @@ pub fn friendly(repo: &str) -> String {
         .join(" ")
 }
 
-fn hash_color(s: &str) -> String {
+pub fn hash_color(s: &str) -> String {
     let h = s
         .bytes()
         .fold(7u32, |a, b| a.wrapping_mul(31).wrapping_add(b as u32));
@@ -412,11 +418,7 @@ fn to_model(h: HfHit, files: Vec<HfFile>) -> Option<Model> {
         .filter(|f| f.path.ends_with(".gguf") && !f.path.contains('/'))
         .filter(|f| !f.path.to_lowercase().contains("mmproj") && !f.path.contains("-of-0"))
         .filter_map(|f| {
-            let quant = quant_re()
-                .captures(&f.path)?
-                .get(1)?
-                .as_str()
-                .to_uppercase();
+            let quant = quant(&f.path)?;
             let (size, sha) = match f.lfs {
                 Some(l) => (l.size, Some(l.oid)),
                 None => (f.size, None),

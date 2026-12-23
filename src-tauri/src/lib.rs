@@ -10,6 +10,7 @@ mod export;
 mod hardware;
 mod menu;
 mod net;
+mod own;
 mod quick;
 mod settings;
 mod share;
@@ -262,6 +263,60 @@ fn open_share_file(state: State<'_, AppState>, path: String) -> Res<Preview> {
     let text =
         std::fs::read_to_string(&path).map_err(|_| "Couldn't open that file.".to_string())?;
     open_share(state, text)
+}
+
+// ---------- your own model file ----------
+
+fn own_allowed(state: &AppState) -> Res<()> {
+    if state.family().enabled {
+        return Err("Adding your own brain is off in Family mode.".into());
+    }
+    Ok(())
+}
+
+#[derive(Serialize)]
+struct OwnFile {
+    #[serde(flatten)]
+    offer: Offer,
+    /// Made for chatting, as far as the file says.
+    chats: bool,
+}
+
+/// Looks at a .gguf file: what it is, and whether it runs well here.
+#[tauri::command]
+async fn check_file(state: State<'_, AppState>, path: String) -> Res<OwnFile> {
+    own_allowed(&state)?;
+    let (model, chats) = tokio::task::spawn_blocking(move || own::inspect(&PathBuf::from(path)))
+        .await
+        .map_err(err)??;
+    catalog::offers(vec![model], &state.hardware(), state.tune().params().ctx)
+        .pop()
+        .map(|offer| OwnFile { offer, chats })
+        .ok_or_else(|| "That file is empty.".into())
+}
+
+/// Adds a .gguf file as a brain. Needs no internet.
+#[tauri::command]
+async fn add_file(app: AppHandle, path: String, on_progress: Channel<f32>) -> Res<LocalModel> {
+    own_allowed(&app.state::<AppState>())?;
+    let app2 = app.clone();
+    let m = tokio::task::spawn_blocking(move || {
+        let last = std::sync::atomic::AtomicU32::new(u32::MAX);
+        own::add(&app2.state::<AppState>(), &PathBuf::from(path), |p| {
+            // Once per percent is plenty.
+            let pct = (p * 100.0) as u32;
+            if last.swap(pct, Ordering::Relaxed) != pct {
+                let _ = on_progress.send(p);
+            }
+        })
+    })
+    .await
+    .map_err(err)??;
+    // Fetch the small AI engine now, so the first chat starts sooner.
+    tauri::async_runtime::spawn(async move {
+        let _ = get_engine(&app.state::<AppState>(), |_| {}).await;
+    });
+    Ok(m)
 }
 
 #[tauri::command]
@@ -852,6 +907,7 @@ pub fn run() {
             }
             teach::init(&conn)?;
             voice::clean(&data);
+            own::clean_up(&data);
             if db::get::<bool>(&conn, "offline").unwrap_or(false) {
                 net::OFFLINE.store(true, Ordering::Relaxed);
             }
@@ -960,6 +1016,8 @@ pub fn run() {
             get_hardware,
             get_catalog,
             search_models,
+            check_file,
+            add_file,
             list_models,
             start_download,
             pause_download,

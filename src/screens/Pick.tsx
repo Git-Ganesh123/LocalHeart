@@ -5,6 +5,7 @@ import { Fit } from '../components/Fit';
 import { Heart } from '../components/Heart';
 import { ModelInfo } from '../components/ModelInfo';
 import { ImportSheet, ShareSheet } from '../components/Share';
+import { Sure } from '../components/Sure';
 import { IconDown, IconSearch } from '../components/Icons';
 import { ageOf, ageOfMine } from '../age';
 import { useApp } from '../store';
@@ -41,7 +42,7 @@ export function Pick() {
     return [...l].sort((a, b) => Number(b.recommended) - Number(a.recommended) || Number(a.fit === 'big') - Number(b.fit === 'big'));
   }, [offers, models, filter, results]);
 
-  // Downloaded models that aren't in the catalogue (from search).
+  // Brains that aren't in the catalogue: from search, or their own file.
   const extras = filter === 'mine' && !results ? models.filter((m) => !offers.some((o) => mineFor(o)?.id === m.id)) : [];
 
   // Too-big brains wait behind a button, so the list stays short.
@@ -52,6 +53,7 @@ export function Pick() {
 
   const sel = list.find((o) => o.id === (picked ?? list.find((x) => x.recommended)?.id));
   const mine = sel && mineFor(sel);
+  const extra = extras.find((m) => m.id === picked);
 
   const search = async () => {
     const q = query.trim();
@@ -90,6 +92,9 @@ export function Pick() {
         </div>
         <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
         <button className="ghost" style={{ height: 44 }} onClick={() => setSheet('import')}>Open shared</button>
+        {!settings?.family && (
+          <button className="ghost" style={{ height: 44 }} onClick={() => useApp.setState({ sheet: 'own', ownPath: null })}>Add your own</button>
+        )}
         {!settings?.family && (
           <label className="search">
             <IconSearch />
@@ -151,14 +156,10 @@ export function Pick() {
           );
         })}
         {extras.map((m) => (
-          <button key={m.id} className="card" onClick={() => {
-            if (m.status === 'ready') return useModel(m.id);
-            useApp.setState({ downloadingId: m.id });
-            go('download');
-          }}>
+          <button key={m.id} className={`card ${extra?.id === m.id ? 'on' : ''}`} aria-pressed={extra?.id === m.id} onClick={() => setPicked(m.id)}>
             <div className="top"><Heart size={52} color={m.color} mode="still" /><span className="badge mine">{m.status === 'ready' ? 'YOURS' : 'PAUSED'}</span></div>
             <div><span className="name">{m.name}</span><span className="tag">{m.real}</span></div>
-            <span className="age">{ageOfMine(m, offers).text}</span>
+            {m.source !== 'file' && <span className="age">{ageOfMine(m, offers).text}</span>}
             <div className="foot"><span>{m.quant}</span><span>{gb(m.size)} GB</span></div>
           </button>
         ))}
@@ -202,6 +203,22 @@ export function Pick() {
                 {mine?.status === 'ready' ? `Chat with ${sel.name}` : mine ? `Continue ${sel.name}` : <><IconDown />Get {sel.name} · {gb(sel.pick.size)} GB</>}
               </button>
             )}
+          </div>
+        </div>
+      )}
+      {extra && (
+        <div className="dock">
+          <div className="what">
+            <span><b>{extra.name}</b> · {extra.real}</span>
+            <small className="mono">{extra.quant} · {extra.license}</small>
+          </div>
+          <div className="acts">
+            <Sure label="Remove" sure="Tap again to remove" onConfirm={async () => { await api.remove(extra.id); await useApp.getState().refresh(); }} />
+            <button className="btn" onClick={() => {
+              if (extra.status === 'ready') return useModel(extra.id);
+              useApp.setState({ downloadingId: extra.id });
+              go('download');
+            }}>{extra.status === 'ready' ? `Chat with ${extra.name}` : `Continue ${extra.name}`}</button>
           </div>
         </div>
       )}
