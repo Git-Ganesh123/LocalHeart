@@ -40,20 +40,14 @@
 
 **1.** &nbsp;Download for your computer above.<br>
 **2.** &nbsp;Open it.<br>
-**3.** &nbsp;First time only, your computer asks before opening a free app. That's normal.
+**3.** &nbsp;First time only, your computer may ask before opening it. That's normal.
 
 <details>
-<summary><b>Mac</b> &nbsp;·&nbsp; the one-time “Open Anyway” step</summary>
+<summary><b>Mac</b> &nbsp;·&nbsp; drag it into Applications</summary>
 <br>
 
-LocalHeart isn't Apple-notarized yet, so macOS asks once.<br>
+LocalHeart is signed and checked by Apple. If macOS asks, click **Open**.<br>
 Which Mac? Apple menu → About This Mac. “Apple M…” means Apple chip.
-
-1. Drag LocalHeart into Applications and open it.
-2. When macOS says it can't check the app, click **Done**.
-3. Open **System Settings → Privacy & Security**, scroll down, click **Open Anyway**.
-
-After that it opens normally, and updates never ask again.
 
 </details>
 
