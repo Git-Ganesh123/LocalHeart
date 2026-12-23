@@ -17,7 +17,7 @@ export interface Offer {
   license: string;
   licenseUrl: string;
   restrictive: boolean;
-  source: 'hf' | 'ollama';
+  source: 'hf' | 'ollama' | 'file';
   repo: string;
   files: FileOpt[];
   color: string;
@@ -170,6 +170,12 @@ export const api = {
   hardware: () => invoke<Hardware>('get_hardware'),
   catalog: () => invoke<Offer[]>('get_catalog'),
   search: (query: string) => invoke<Offer[]>('search_models', { query }),
+  checkFile: (path: string) => invoke<Offer & { chats: boolean }>('check_file', { path }),
+  addFile: (path: string, onProgress: (p: number) => void) => {
+    const ch = new Channel<number>();
+    ch.onmessage = onProgress;
+    return invoke<LocalModel>('add_file', { path, onProgress: ch });
+  },
   models: () => invoke<LocalModel[]>('list_models'),
   download: (model: Offer, accepted: boolean) =>
     invoke<LocalModel>('start_download', { req: { model, pick: model.pick, accepted } }),
@@ -249,6 +255,8 @@ export const api = {
   speakDone: () => invoke<void>('speak_done'),
   speakStop: () => invoke<void>('speak_stop'),
   onVoiceStop: (fn: () => void) => listen('voice-stop', fn),
+  /** Files dropped on the window. */
+  onDrop: (fn: (paths: string[]) => void) => listen<{ paths: string[] }>('tauri://drag-drop', (e) => fn(e.payload.paths)),
   onMenu: (fn: (action: string) => void) => listen<string>('menu', (e) => fn(e.payload)),
   onProgress: (fn: (p: Progress) => void) => listen<Progress>('download', (e) => fn(e.payload)),
   onGuard: (fn: (msg: string) => void) => listen<string>('guard', (e) => fn(e.payload)),

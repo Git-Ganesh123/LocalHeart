@@ -6,7 +6,7 @@ import { useApp } from './store';
 /** Everything the menu bar (Mac) and the keyboard shortcuts (all computers) can do.
  *  The ids match src-tauri/src/menu.rs. */
 export const ACTIONS = [
-  'new-chat', 'quick-ask', 'open-shared', 'export-chat', 'settings', 'about', 'whats-new', 'check-updates', 'website', 'report',
+  'new-chat', 'quick-ask', 'open-shared', 'add-own', 'export-chat', 'settings', 'about', 'whats-new', 'check-updates', 'website', 'report',
 ] as const;
 export type Action = (typeof ACTIONS)[number];
 
@@ -74,6 +74,7 @@ export function run(action: string) {
       return void s.openConversation(null);
     case 'quick-ask': return void api.quickOpen();
     case 'open-shared': return useApp.setState({ sheet: 'import', panel: null });
+    case 'add-own': return useApp.setState({ sheet: 'own', ownPath: null, panel: null });
     case 'export-chat': return void exportChat();
     case 'settings': return s.openSettings('general');
     case 'about':

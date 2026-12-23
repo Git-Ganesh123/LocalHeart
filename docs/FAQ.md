@@ -144,6 +144,16 @@ In the app's data folder:
 </details>
 
 <details>
+<summary><b>Can I add a model I got somewhere else?</b></summary>
+<br>
+
+Yes, if it's one **.gguf** file. **Brains → Add your own**, or drop the file on the window. LocalHeart checks it can chat and fits your computer, and it works offline.
+
+On the same disk it takes no extra space. Once added, you can move or delete the original. Models cut into several files, picture add-ons (mmproj) and other formats like .safetensors don't work. Only add files from places you trust.
+
+</details>
+
+<details>
 <summary><b>How do I remove a brain?</b></summary>
 <br>
 

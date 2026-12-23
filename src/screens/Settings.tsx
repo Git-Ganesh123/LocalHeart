@@ -1,5 +1,5 @@
 import { openUrl } from '@tauri-apps/plugin-opener';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import changelog from '../../CHANGELOG.md?raw';
 import { parseNotes } from '../../scripts/notes.mjs';
 import { api, errorText, gb, type QuickInfo, type Storage } from '../api';
@@ -7,6 +7,7 @@ import { REPO, SITE, checkUpdates, keyLabel } from '../actions';
 import { useApp } from '../store';
 import { pick, useVoice, voices, type Aloud } from '../voice';
 import { WebKey, toggleWeb, useWeb } from '../components/Web';
+import { Sure } from '../components/Sure';
 import { VoiceSheet } from '../components/Voice';
 import { THEMES, savedTheme, setTheme, type Theme } from '../theme';
 
@@ -39,25 +40,6 @@ function Modes({ value, label, onPick }: { value: string; label: string; onPick:
         <button key={id} className={value === id ? 'on' : ''} aria-pressed={value === id} onClick={() => onPick(id)}>{text}</button>
       ))}
     </div>
-  );
-}
-
-/** A button that asks for a second tap before doing something that can't be undone. */
-function Sure({ label, sure, onConfirm }: { label: string; sure: string; onConfirm: () => Promise<void> }) {
-  const [armed, setArmed] = useState(false);
-  const t = useRef<number | undefined>(undefined);
-  useEffect(() => () => clearTimeout(t.current), []);
-  return (
-    <button className={`ghost set-danger ${armed ? 'armed' : ''}`} onClick={async () => {
-      if (!armed) {
-        setArmed(true);
-        t.current = window.setTimeout(() => setArmed(false), 3500);
-        return;
-      }
-      clearTimeout(t.current);
-      setArmed(false);
-      await onConfirm();
-    }}>{armed ? sure : label}</button>
   );
 }
 

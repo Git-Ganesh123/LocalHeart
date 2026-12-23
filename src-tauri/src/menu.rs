@@ -11,6 +11,7 @@ pub const ACTIONS: &[&str] = &[
     "new-chat",
     "quick-ask",
     "open-shared",
+    "add-own",
     "export-chat",
     "settings",
     "about",
@@ -49,6 +50,7 @@ pub fn build<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Menu<R>> {
         .item(&item("new-chat", "New Chat", Some("CmdOrCtrl+N"))?)
         .item(&item("quick-ask", "Quick Ask", None)?)
         .item(&item("open-shared", "Open Shared Brain…", Some("CmdOrCtrl+O"))?)
+        .item(&item("add-own", "Add Your Own Brain…", None)?)
         .separator()
         .item(&item("export-chat", "Save Chat As…", Some("CmdOrCtrl+S"))?)
         .separator()

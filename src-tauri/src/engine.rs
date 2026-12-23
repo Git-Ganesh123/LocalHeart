@@ -133,6 +133,12 @@ impl Engine {
                 Err(e) => last = e,
             }
         }
+        if m.source == crate::own::SOURCE {
+            return Err(format!(
+                "{} wouldn't start. The file may be damaged, or too new for LocalHeart's engine.",
+                m.name
+            ));
+        }
         Err(last)
     }
 

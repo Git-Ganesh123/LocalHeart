@@ -17,6 +17,8 @@ To release a new version:
 
 - **Know what to expect.** Under "Runs great", each brain now says how fast it replies and how much memory it uses on your computer.
 - Brains show just the date they know up to, without a label.
+- **Add your own brain.** Got a model from somewhere else? In Brains, tap Add your own and choose its .gguf file, or drop it on the window. LocalHeart checks it fits first.
+- Brains you found by search can now be removed. Pick one in Yours, then Remove.
 
 ## 0.1.17 · 2026-12-22
 
