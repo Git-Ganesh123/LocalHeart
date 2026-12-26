@@ -131,7 +131,13 @@ export interface Vitals {
   eco: boolean;
 }
 
-export interface Storage { brains: number; engine: number; other: number; count: number }
+/** `folder`: the one they picked for brains. `elsewhere`: how many brains are kept outside the current folder. */
+export interface Storage { brains: number; engine: number; other: number; count: number; folder: string | null; elsewhere: number }
+
+/** A model file, checked. `chats`: made for chatting, as far as it says. */
+export type OwnFile = Offer & { chats: boolean };
+/** One already on this computer, and the app or folder it's in. */
+export type FoundFile = OwnFile & { path: string; from: string };
 
 /** Listening ("ears") and speaking ("mouth"): what is ready, and the megabytes still to fetch. */
 /** One part of voice: whether it's here, and the megabytes still to fetch. */
@@ -170,11 +176,18 @@ export const api = {
   hardware: () => invoke<Hardware>('get_hardware'),
   catalog: () => invoke<Offer[]>('get_catalog'),
   search: (query: string) => invoke<Offer[]>('search_models', { query }),
-  checkFile: (path: string) => invoke<Offer & { chats: boolean }>('check_file', { path }),
-  addFile: (path: string, onProgress: (p: number) => void) => {
+  checkFile: (path: string) => invoke<OwnFile>('check_file', { path }),
+  findFiles: (folder: string | null = null) => invoke<FoundFile[]>('find_files', { folder }),
+  setBrainsFolder: (folder: string | null) => invoke<void>('set_brains_folder', { folder }),
+  moveBrains: (onProgress: (p: number) => void) => {
     const ch = new Channel<number>();
     ch.onmessage = onProgress;
-    return invoke<LocalModel>('add_file', { path, onProgress: ch });
+    return invoke<void>('move_brains', { onProgress: ch });
+  },
+  addFile: (path: string, name: string | null, onProgress: (p: number) => void) => {
+    const ch = new Channel<number>();
+    ch.onmessage = onProgress;
+    return invoke<LocalModel>('add_file', { path, name, onProgress: ch });
   },
   models: () => invoke<LocalModel[]>('list_models'),
   download: (model: Offer, accepted: boolean) =>

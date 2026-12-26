@@ -13,6 +13,11 @@ To release a new version:
 `npm run notes:check` (also run by CI and Release) fails if a step is missing.
 -->
 
+## 0.1.19 · 2026-12-26
+
+- **Find my models.** Already use LM Studio, Ollama, Jan or GPT4All? In Brains, tap Add your own, then Find my models. LocalHeart lists what's on your computer and what runs well. On the same disk they usually take no extra space.
+- **Keep brains where you like.** In Settings, under Storage, pick another folder or a bigger disk. Your brains can move with you.
+
 ## 0.1.18 · 2026-12-23
 
 - **Know what to expect.** Under "Runs great", each brain now says how fast it replies and how much memory it uses on your computer.

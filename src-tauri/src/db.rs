@@ -180,6 +180,13 @@ pub fn set_status(c: &Connection, id: &str, status: &str, done: u64) {
     );
 }
 
+pub fn set_path(c: &Connection, id: &str, path: &Path) {
+    let _ = c.execute(
+        "UPDATE models SET path=?2 WHERE id=?1",
+        params![id, path.to_string_lossy()],
+    );
+}
+
 pub fn touch_model(c: &Connection, id: &str) {
     let _ = c.execute(
         "UPDATE models SET last_used_at=?2 WHERE id=?1",

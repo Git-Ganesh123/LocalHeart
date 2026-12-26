@@ -3,11 +3,11 @@
 
 use crate::catalog::{self, FileOpt, Model};
 use crate::db::{self, LocalModel};
-use crate::{hardware, AppState};
+use crate::{hardware, place, AppState};
 use sha2::{Digest, Sha256};
 use std::fs::File;
 use std::io::{self, BufReader, Read, Seek, SeekFrom, Write};
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 /// Marks a brain that came from the person's own file.
 pub const SOURCE: &str = "file";
@@ -26,6 +26,8 @@ struct Header {
     pieces: u64,
     experts: u64,
     experts_used: u64,
+    /// How its numbers are stored, as a code.
+    format: u64,
     /// It knows how a chat is laid out, so it was made for chatting.
     chats: bool,
     /// All its numbers, and how many of those sit in experts.
@@ -137,6 +139,7 @@ fn read_header<R: Read + Seek>(r: R, size: u64) -> io::Result<Header> {
             ("general.license", Value::Text(t)) => h.license = t,
             ("general.type", Value::Text(t)) => h.kind = t,
             ("general.alignment", Value::Number(n)) if n > 0 => align = n,
+            ("general.file_type", Value::Number(n)) => h.format = n,
             ("split.count", Value::Number(n)) => h.pieces = n,
             ("tokenizer.chat_template", _) => h.chats = true,
             (k, Value::Number(n)) if k.ends_with(".expert_count") => h.experts = n,
@@ -224,8 +227,9 @@ fn fingerprint(f: &mut File, size: u64) -> io::Result<String> {
 }
 
 /// A checked file, as a brain. Slow on a slow disk: run it off the main thread.
+/// `called` is a better name than the file's, when there is one.
 /// Also says whether it was made for chatting.
-pub fn inspect(path: &Path) -> Result<(Model, bool), String> {
+pub fn inspect(path: &Path, called: Option<&str>) -> Result<(Model, bool), String> {
     let cant = |_| "Couldn't open that file.".to_string();
     let mut f = File::open(path).map_err(cant)?;
     let meta = f.metadata().map_err(cant)?;
@@ -243,10 +247,11 @@ pub fn inspect(path: &Path) -> Result<(Model, bool), String> {
         .file_name()
         .map(|n| n.to_string_lossy().into_owned())
         .unwrap_or_default();
-    let stem = path
-        .file_stem()
-        .map(|n| n.to_string_lossy().into_owned())
-        .unwrap_or_default();
+    let stem = called.map(String::from).unwrap_or_else(|| {
+        path.file_stem()
+            .map(|n| n.to_string_lossy().into_owned())
+            .unwrap_or_default()
+    });
     let params = h.weights as f64 / 1e9;
     let active_params = (h.experts > 0 && h.experts_used > 0 && h.expert_weights > 0).then(|| {
         let share = (h.experts_used as f64 / h.experts as f64).min(1.0);
@@ -274,7 +279,7 @@ pub fn inspect(path: &Path) -> Result<(Model, bool), String> {
         // Also how its makers' settings are found, so keep the name in it.
         repo: stem,
         files: vec![FileOpt {
-            quant: catalog::quant(&file).unwrap_or_else(|| "GGUF".into()),
+            quant: catalog::quant(&file).unwrap_or_else(|| format_name(h.format).into()),
             file,
             size,
             sha256: None,
@@ -287,6 +292,22 @@ pub fn inspect(path: &Path) -> Result<(Model, bool), String> {
         id: format!("{SOURCE}-{id}"),
     };
     Ok((model, h.chats))
+}
+
+/// The usual formats, for files whose name doesn't say.
+fn format_name(code: u64) -> &'static str {
+    match code {
+        1 => "F16",
+        2 => "Q4_0",
+        7 => "Q8_0",
+        12 => "Q3_K_M",
+        14 => "Q4_K_S",
+        15 => "Q4_K_M",
+        16 => "Q5_K_S",
+        17 => "Q5_K_M",
+        18 => "Q6_K",
+        _ => "GGUF",
+    }
 }
 
 /// A short single line, whatever the file claims.
@@ -310,13 +331,9 @@ fn name(stem: &str, inside: &str) -> String {
         .unwrap_or_else(|| "My brain".into())
 }
 
-fn folder(data: &Path) -> PathBuf {
-    data.join("models").join(SOURCE)
-}
-
 /// Clears copies that were cut off when the app closed.
-pub fn clean_up(data: &Path) {
-    for e in std::fs::read_dir(folder(data))
+pub fn clean_up(models: &Path) {
+    for e in std::fs::read_dir(models.join(SOURCE))
         .into_iter()
         .flatten()
         .flatten()
@@ -337,6 +354,10 @@ fn bring(from: &Path, to: &Path, size: u64, progress: impl Fn(f32)) -> Result<()
     let from = from
         .canonicalize()
         .map_err(|_| "Couldn't open that file.".to_string())?;
+    // Already in place: there is nothing to bring, and nothing to replace.
+    if to.canonicalize().is_ok_and(|t| t == from) {
+        return Ok(());
+    }
     let _ = std::fs::remove_file(to);
     if std::fs::hard_link(&from, to).is_ok() {
         return Ok(());
@@ -358,7 +379,7 @@ fn bring(from: &Path, to: &Path, size: u64, progress: impl Fn(f32)) -> Result<()
     done
 }
 
-fn copy(from: &Path, to: &Path, size: u64, progress: impl Fn(f32)) -> io::Result<()> {
+pub fn copy(from: &Path, to: &Path, size: u64, progress: impl Fn(f32)) -> io::Result<()> {
     let (mut from, mut to) = (File::open(from)?, File::create(to)?);
     let mut buf = vec![0; 4 << 20];
     let mut done = 0u64;
@@ -378,8 +399,13 @@ fn copy(from: &Path, to: &Path, size: u64, progress: impl Fn(f32)) -> io::Result
 }
 
 /// Checks the file again and adds it, ready to chat. Blocking.
-pub fn add(state: &AppState, path: &Path, progress: impl Fn(f32)) -> Result<LocalModel, String> {
-    let (model, _) = inspect(path)?;
+pub fn add(
+    state: &AppState,
+    path: &Path,
+    called: Option<&str>,
+    progress: impl Fn(f32),
+) -> Result<LocalModel, String> {
+    let (model, _) = inspect(path, called)?;
     if let Some(m) = db::model(&state.db(), &model.id) {
         if Path::new(&m.path).exists() {
             return Ok(m);
@@ -390,7 +416,9 @@ pub fn add(state: &AppState, path: &Path, progress: impl Fn(f32)) -> Result<Loca
         return Err("This brain is too big for this computer and could freeze it.".into());
     }
     let pick = model.files[0].clone();
-    let to = folder(&state.data).join(format!("{}.gguf", model.id));
+    let to = place::ready(state)?
+        .join(SOURCE)
+        .join(format!("{}.gguf", model.id));
     bring(path, &to, pick.size, progress)?;
     let m = LocalModel {
         id: model.id,
@@ -419,9 +447,10 @@ pub fn add(state: &AppState, path: &Path, progress: impl Fn(f32)) -> Result<Loca
 }
 
 #[cfg(test)]
-mod tests {
+pub mod tests {
     use super::*;
     use std::io::Cursor;
+    use std::path::PathBuf;
 
     fn text(s: &str) -> Vec<u8> {
         [&(s.len() as u64).to_le_bytes()[..], s.as_bytes()].concat()
@@ -467,7 +496,12 @@ mod tests {
         read_header(Cursor::new(b), b.len() as u64)
     }
 
-    fn temp() -> PathBuf {
+    /// The smallest file that passes for a brain.
+    pub fn brain() -> Vec<u8> {
+        gguf(&[("general.architecture", "llama")], &[], 0)
+    }
+
+    pub fn temp() -> PathBuf {
         let d = std::env::temp_dir().join(format!("lh-own-{}", uuid::Uuid::new_v4()));
         std::fs::create_dir_all(&d).unwrap();
         d
@@ -548,7 +582,7 @@ mod tests {
         let d = temp();
         let from = d.join("My-Model-7B-Q5_K_M.gguf");
         std::fs::write(&from, gguf(&[("general.architecture", "llama")], &[], 0)).unwrap();
-        let (m, chats) = inspect(&from).unwrap();
+        let (m, chats) = inspect(&from, None).unwrap();
         assert!(!chats);
         assert_eq!(
             (m.name.as_str(), m.files[0].quant.as_str()),
@@ -558,13 +592,16 @@ mod tests {
         let to = d.join("models/file/a.gguf");
         bring(&from, &to, m.files[0].size, |_| {}).unwrap();
         // Same file, same id, whatever it's called.
-        assert_eq!(inspect(&to).unwrap().0.id, m.id);
+        assert_eq!(inspect(&to, None).unwrap().0.id, m.id);
         // Taking away either one leaves the other.
         std::fs::remove_file(&to).unwrap();
         assert!(from.exists());
         bring(&from, &to, m.files[0].size, |_| {}).unwrap();
         std::fs::remove_file(&from).unwrap();
-        assert!(inspect(&to).is_ok());
+        // Adding the file that is already in place must not lose it.
+        bring(&to, &to, m.files[0].size, |_| {}).unwrap();
+        assert!(to.exists());
+        assert!(inspect(&to, None).is_ok());
 
         // The plain copy, for another disk.
         let copied = d.join("b.gguf");
@@ -573,8 +610,8 @@ mod tests {
         assert!(copy(&to, &copied, m.files[0].size + 1, |_| {}).is_err());
 
         std::fs::write(d.join("notes.gguf"), "hello there").unwrap();
-        assert_eq!(inspect(&d.join("notes.gguf")).unwrap_err(), NOT_GGUF);
-        assert!(inspect(&d).is_err());
+        assert_eq!(inspect(&d.join("notes.gguf"), None).unwrap_err(), NOT_GGUF);
+        assert!(inspect(&d, None).is_err());
         let _ = std::fs::remove_dir_all(d);
     }
 
@@ -583,7 +620,7 @@ mod tests {
     #[ignore]
     fn real_file() {
         let t = std::time::Instant::now();
-        let (m, chats) = inspect(Path::new(&std::env::var("LH_GGUF").unwrap())).unwrap();
+        let (m, chats) = inspect(Path::new(&std::env::var("LH_GGUF").unwrap()), None).unwrap();
         println!("{m:#?}\n{:?}", t.elapsed());
         assert!(chats && m.params > 0.05);
     }

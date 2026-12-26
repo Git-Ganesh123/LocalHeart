@@ -1,18 +1,22 @@
 import { open } from '@tauri-apps/plugin-dialog';
 import { useEffect, useRef, useState } from 'react';
-import { api, errorText, gb, type Offer } from '../api';
+import { api, errorText, gb, type FoundFile, type OwnFile } from '../api';
 import { useApp } from '../store';
-import { Fit } from './Fit';
+import { FIT, Fit } from './Fit';
 import { Heart } from './Heart';
 import { Sheet } from './Share';
 
-/** Add a .gguf model file from anywhere: choose it or drop it, see if it fits, add it. */
+/** Add a model that's already on this computer: LocalHeart finds it, or choose or drop its .gguf file. */
 export function OwnSheet({ start }: { start: string | null }) {
   const { models, hardware, useModel, say } = useApp();
   const [path, setPath] = useState('');
-  const [offer, setOffer] = useState<Offer & { chats: boolean } | null>(null);
+  const [offer, setOffer] = useState<OwnFile | null>(null);
   const [err, setErr] = useState('');
   const [checking, setChecking] = useState(false);
+  const [found, setFound] = useState<FoundFile[] | null>(null);
+  const [looking, setLooking] = useState(false);
+  /** The one from the list being added. */
+  const [taking, setTaking] = useState<string | null>(null);
   const [adding, setAdding] = useState<number | null>(null);
   const showing = useRef(false);
   const latest = useRef('');
@@ -46,6 +50,44 @@ export function OwnSheet({ start }: { start: string | null }) {
     if (typeof p === 'string') check(p);
   };
 
+  const find = async (folder: string | null = null) => {
+    setErr('');
+    setLooking(true);
+    try {
+      const list = await api.findFiles(folder);
+      // One folder adds to what was found before.
+      setFound((old) => (folder && old ? [...list, ...old.filter((o) => !list.some((x) => x.id === o.id))] : list));
+      if (folder && !list.length) setErr('No new models in that folder.');
+    } catch (e) {
+      setErr(errorText(e));
+    } finally {
+      setLooking(false);
+    }
+  };
+
+  const lookIn = async () => {
+    const p = await open({ directory: true, multiple: false });
+    if (typeof p === 'string') find(p);
+  };
+
+  const take = async (f: FoundFile) => {
+    setErr('');
+    setTaking(f.id);
+    setAdding(0);
+    try {
+      const m = await api.addFile(f.path, f.repo, setAdding);
+      await api.setOnboarded();
+      await useApp.getState().refresh();
+      if (!showing.current) say(`${m.name} is ready.`);
+    } catch (e) {
+      if (!showing.current) say(errorText(e));
+      setErr(errorText(e));
+    } finally {
+      setTaking(null);
+      setAdding(null);
+    }
+  };
+
   const have = offer && models.find((m) => m.id === offer.id);
 
   const add = async () => {
@@ -53,7 +95,7 @@ export function OwnSheet({ start }: { start: string | null }) {
     if (have) { close(); return useModel(have.id); }
     setAdding(0);
     try {
-      const m = await api.addFile(path, setAdding);
+      const m = await api.addFile(path, null, setAdding);
       await api.setOnboarded();
       await useApp.getState().refresh();
       // Closed while it was copying: don't pull them out of what they're doing.
@@ -71,9 +113,44 @@ export function OwnSheet({ start }: { start: string | null }) {
     <Sheet title="Add your own brain" onClose={close}>
       {!offer ? (
         <>
-          <p className="muted">Got an AI model from somewhere else? Choose its .gguf file, or drop it here.</p>
+          {!found ? (
+            <p className="muted">Already have AI models? LocalHeart can find the ones from LM Studio, Ollama, Jan and your Downloads.</p>
+          ) : found.length === 0 ? (
+            <p className="muted">Nothing new found. If your models are somewhere else, show LocalHeart the folder.</p>
+          ) : (
+            <ul className="own-list scroll">
+              {found.map((f) => {
+                const got = models.some((m) => m.id === f.id);
+                return (
+                  <li key={f.id}>
+                    <Heart size={32} color={f.color} mode="still" />
+                    <span className="own-what">
+                      <b title={f.path}>{f.name}</b>
+                      <small>{f.from} · {gb(f.pick.size)} GB</small>
+                      <small className={`fit ${f.fit}`}>{FIT[f.fit]}{!f.chats && f.fit !== 'big' && ' · may ramble'}</small>
+                    </span>
+                    {got ? (
+                      <button className="ghost" onClick={() => { close(); useModel(f.id); }}>Chat</button>
+                    ) : f.fit !== 'big' && (
+                      <button className="ghost" aria-label={`Add ${f.name}`} disabled={adding !== null} onClick={() => take(f)}>
+                        {taking !== f.id ? 'Add' : adding ? `${Math.round(adding * 100)}%` : 'Adding…'}
+                      </button>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          )}
           {err && <p className="error" role="alert">{err}</p>}
-          <button className="btn" style={{ height: 48, alignSelf: 'flex-start' }} disabled={checking} onClick={choose}>{checking ? 'Checking…' : 'Choose file'}</button>
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+            {!found ? (
+              <button className="btn" style={{ height: 48 }} disabled={looking || checking} onClick={() => find()}>{looking ? 'Looking…' : 'Find my models'}</button>
+            ) : (
+              <button className="ghost" disabled={looking || adding !== null} onClick={lookIn}>{looking ? 'Looking…' : 'Look in a folder'}</button>
+            )}
+            <button className="ghost" style={found ? undefined : { height: 48 }} disabled={looking || checking || adding !== null} onClick={choose}>{checking ? 'Checking…' : 'Choose a file'}</button>
+          </div>
+          <p className="hint muted" style={{ fontSize: 12 }}>Your other apps keep their models. Nothing leaves this computer.</p>
         </>
       ) : (
         <>

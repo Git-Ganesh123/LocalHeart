@@ -156,14 +156,14 @@ pub async fn start(app: AppHandle, req: Request) -> Result<LocalModel, String> {
     // replaced rather than showing up twice.
     let (source, repo, file) = (&req.model.source, &req.model.repo, &req.pick.file);
     let known = db::find_model(&state.db(), source, repo, file);
+    if known.is_some() && state.moving.load(Ordering::Relaxed) {
+        return Err("Your brains are moving. Try again when they're done.".into());
+    }
     let (id, path) = match known {
         Some(m) => (m.id, PathBuf::from(m.path)),
         None => (
             model_id(source, repo, file),
-            state
-                .data
-                .join("models")
-                .join(model_file(source, repo, file)),
+            crate::place::ready(&state)?.join(model_file(source, repo, file)),
         ),
     };
     let dir = path.parent().unwrap_or(&state.data).to_path_buf();
@@ -218,6 +218,9 @@ pub fn resume(app: AppHandle, id: &str) -> Result<(), String> {
     let state = app.state::<AppState>();
     net::online()?;
     let m = db::model(&state.db(), id).ok_or("Not found")?;
+    if state.moving.load(Ordering::Relaxed) {
+        return Err("Your brains are moving. Try again when they're done.".into());
+    }
     if m.status == "ready" || state.jobs.lock().unwrap().contains_key(id) {
         return Ok(());
     }

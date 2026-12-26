@@ -768,3 +768,16 @@ html.quick, html.quick body { background: transparent; }
 .lweb-pages { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px; color: var(--glow); transition: opacity 0.4s; }
 .lweb-pages.out { opacity: 0.2; color: var(--faint); }
 .lweb-pages span { padding: 8px 14px; border-radius: 999px; border: 1px solid var(--line-2); font-size: 13px; color: var(--soft); animation: rise 0.6s var(--ease) both; }
+
+/* ---------- models already on this computer ---------- */
+.own-list { list-style: none; margin: 0 -8px; padding: 0 8px; display: flex; flex-direction: column; max-height: min(336px, 44vh); overflow-y: auto; }
+.own-list li { display: flex; align-items: center; gap: 14px; padding: 14px 0; border-bottom: 1px solid var(--line); }
+.own-list li:last-child { border-bottom: 0; }
+.own-list .ghost { flex: none; height: 38px; padding: 0 16px; font-size: 13px; }
+.own-what { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.own-what b { font-size: 15px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.own-what small { margin: 0; font-size: 12.5px; line-height: 1.5; color: var(--muted); }
+.own-what .fit { margin: 0; font-size: 12.5px; }
+.own-what .fit.great { color: var(--safe); }
+.own-what .fit.ok { color: var(--warn); }
+.own-what .fit.big { color: var(--faint); }

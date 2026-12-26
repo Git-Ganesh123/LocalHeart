@@ -84,6 +84,12 @@ impl Engine {
         }
         self.stop().await;
 
+        if !Path::new(&m.path).exists() {
+            return Err(format!(
+                "Can't find {}'s file. If it's on another disk, connect it and try again.",
+                m.name
+            ));
+        }
         let smallest = crate::catalog::need_gb(m.size, m.params, 2048);
         if smallest > hw.budget_gb + 0.05 {
             return Err(format!(
