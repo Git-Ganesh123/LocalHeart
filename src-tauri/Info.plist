@@ -5,5 +5,11 @@
   <!-- Shown once, when you first tap the microphone. -->
   <key>NSMicrophoneUsageDescription</key>
   <string>So you can talk to your AI. What you say stays on this computer.</string>
+  <!-- Shown if you ask LocalHeart to look for models there. -->
+  <key>NSDownloadsFolderUsageDescription</key>
+  <string>So LocalHeart can find AI models you already downloaded.</string>
+  <!-- Shown if you keep brains on another disk. -->
+  <key>NSRemovableVolumesUsageDescription</key>
+  <string>So LocalHeart can keep your brains on this disk.</string>
 </dict>
 </plist>

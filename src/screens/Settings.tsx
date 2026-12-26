@@ -1,3 +1,4 @@
+import { open } from '@tauri-apps/plugin-dialog';
 import { openUrl } from '@tauri-apps/plugin-opener';
 import { useEffect, useState, type ReactNode } from 'react';
 import changelog from '../../CHANGELOG.md?raw';
@@ -30,6 +31,51 @@ function Switch({ on, label, onClick }: { on: boolean; label: string; onClick: (
     <button className={`set-switch ${on ? 'on' : ''}`} role="switch" aria-checked={on} aria-label={label} onClick={onClick}>
       <span className="track"><i /></span>
     </button>
+  );
+}
+
+/** Where brains are kept, and moving them there. */
+function BrainsFolder({ storage, reload }: { storage: Storage; reload: () => Promise<void> }) {
+  const { moving, say } = useApp();
+  const { folder, elsewhere } = storage;
+
+  const set = async (to: string | null) => {
+    try { await api.setBrainsFolder(to); await reload(); } catch (e) { say(errorText(e)); }
+  };
+  const pick = async () => {
+    const p = await open({ directory: true, multiple: false });
+    if (typeof p === 'string') set(p);
+  };
+  const move = async () => {
+    useApp.setState({ moving: 0 });
+    try {
+      await api.moveBrains((p) => useApp.setState({ moving: p }));
+      say('Your brains have moved.');
+    } catch (e) {
+      say(errorText(e));
+    } finally {
+      useApp.setState({ moving: null });
+      await reload();
+      await useApp.getState().refresh();
+    }
+  };
+
+  const many = elsewhere === 1 ? '1 brain is' : `${elsewhere} brains are`;
+  return (
+    <>
+      <Row title="Keep brains in" hint={folder ?? 'LocalHeart’s own folder. Pick another to use a bigger disk.'}>
+        <div style={{ display: 'flex', gap: 8 }}>
+          {folder && <button className="ghost" disabled={moving !== null} onClick={() => set(null)}>Reset</button>}
+          <button className="ghost" disabled={moving !== null} onClick={pick}>Change</button>
+        </div>
+      </Row>
+      {(elsewhere > 0 || moving !== null) && (
+        <Row title={moving !== null ? 'Moving your brains' : 'Bring your brains too?'}
+          hint={moving !== null ? 'Keep LocalHeart open. You can still chat.' : `${many} still in the old folder. New ones go to the new one.`}>
+          <button className="ghost" disabled={moving !== null} onClick={move}>{moving !== null ? `${Math.round(moving * 100)}%` : 'Move them'}</button>
+        </Row>
+      )}
+    </>
   );
 }
 
@@ -254,6 +300,7 @@ function General() {
         <Row title="Brains" hint={storage ? `${gb(storage.brains)} GB · ${storage.count} ${storage.count === 1 ? 'brain' : 'brains'}` : ' '}>
           <button className="ghost" onClick={() => api.showDataFolder().catch((e) => say(errorText(e)))}>Show in folder</button>
         </Row>
+        {!fam && storage && <BrainsFolder storage={storage} reload={() => api.storage().then(setStorage)} />}
         {!fam && (
           <>
             <Row title="Chats" hint="Every past chat on this computer.">

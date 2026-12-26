@@ -141,15 +141,22 @@ In the app's data folder:
 | Windows | `%APPDATA%\app.localheart.desktop` |
 | Linux | `~/.local/share/app.localheart.desktop` |
 
+To use another folder or a bigger disk, go to **Settings → Storage → Keep brains in**. LocalHeart makes its own folder there, and can move the brains you have.
+
 </details>
 
 <details>
 <summary><b>Can I add a model I got somewhere else?</b></summary>
 <br>
 
-Yes, if it's one **.gguf** file. **Brains → Add your own**, or drop the file on the window. LocalHeart checks it can chat and fits your computer, and it works offline.
+Yes, if it's one **.gguf** file. Go to **Brains → Add your own**.
 
-On the same disk it takes no extra space. Once added, you can move or delete the original. Models cut into several files, picture add-ons (mmproj) and other formats like .safetensors don't work. Only add files from places you trust.
+- **Find my models** looks in LM Studio, Ollama, Jan, GPT4All, Hugging Face's and llama.cpp's folders, and Downloads. After that, **Look in a folder** checks anywhere else.
+- **Choose a file** adds one you pick. You can also drop it on the window.
+
+LocalHeart checks each one can chat and fits your computer. It works offline and never changes your other apps' files.
+
+On the same disk it usually takes no extra space. Once added, you can move or delete the original. Models cut into several files, picture add-ons (mmproj) and other formats like .safetensors don't work. Only add files from places you trust.
 
 </details>
 

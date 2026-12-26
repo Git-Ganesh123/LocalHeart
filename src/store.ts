@@ -38,6 +38,8 @@ interface State {
   sheet: null | 'import' | 'web' | 'own';
   /** A model file dropped on the window, for the 'own' sheet. */
   ownPath: string | null;
+  /** How far along moving brains to another folder is, 0 to 1. */
+  moving: number | null;
   /** Searches left on their own key, or null when it isn't known. */
   webLeft: WebLeft | null;
   /** The key was refused. */
@@ -82,6 +84,7 @@ export const useApp = create<State>((set, get) => ({
   settingsTab: 'general',
   sheet: null,
   ownPath: null,
+  moving: null,
   webLeft: null,
   webBad: false,
 

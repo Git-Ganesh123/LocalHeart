@@ -1,6 +1,6 @@
 import type { Hardware, Offer } from '../api';
 
-const FIT = { great: 'Runs great', ok: 'Runs okay', big: 'Too big for this computer' };
+export const FIT = { great: 'Runs great', ok: 'Runs okay', big: 'Too big for this computer' };
 
 /** People read about 4 words a second. */
 const speed = (wps: number) =>

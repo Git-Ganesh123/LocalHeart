@@ -7,10 +7,12 @@ mod db;
 mod download;
 mod engine;
 mod export;
+mod find;
 mod hardware;
 mod menu;
 mod net;
 mod own;
+mod place;
 mod quick;
 mod settings;
 mod share;
@@ -54,9 +56,38 @@ pub struct AppState {
     crashed: AtomicBool,
     pub quick: quick::Quick,
     voice: voice::Voice,
+    /// Brains are being moved to another folder.
+    pub moving: AtomicBool,
 }
 
 impl AppState {
+    fn new(data: PathBuf, conn: rusqlite::Connection, crashed: bool) -> Self {
+        AppState {
+            data,
+            db: Mutex::new(conn),
+            http: net::client(),
+            local: net::local_client(),
+            hw: Mutex::new(None),
+            jobs: Mutex::new(HashMap::new()),
+            engine: tokio::sync::Mutex::new(engine::Engine::default()),
+            stop: AtomicBool::new(false),
+            install_lock: tokio::sync::Mutex::new(()),
+            engine_pct: std::sync::atomic::AtomicU32::new(0),
+            engine_pid: std::sync::atomic::AtomicU32::new(0),
+            guard_tripped: AtomicBool::new(false),
+            power: Mutex::new(None),
+            crashed: AtomicBool::new(crashed),
+            quick: Default::default(),
+            voice: voice::Voice::default(),
+            moving: AtomicBool::new(false),
+        }
+    }
+    #[cfg(test)]
+    pub fn test(data: &std::path::Path) -> Self {
+        std::fs::create_dir_all(data).unwrap();
+        let conn = db::open(&data.join("t.db")).unwrap();
+        Self::new(data.into(), conn, false)
+    }
     pub fn db(&self) -> MutexGuard<'_, rusqlite::Connection> {
         self.db.lock().unwrap_or_else(|e| e.into_inner())
     }
@@ -286,7 +317,7 @@ struct OwnFile {
 #[tauri::command]
 async fn check_file(state: State<'_, AppState>, path: String) -> Res<OwnFile> {
     own_allowed(&state)?;
-    let (model, chats) = tokio::task::spawn_blocking(move || own::inspect(&PathBuf::from(path)))
+    let (model, chats) = tokio::task::spawn_blocking(move || own::inspect(&PathBuf::from(path), None))
         .await
         .map_err(err)??;
     catalog::offers(vec![model], &state.hardware(), state.tune().params().ctx)
@@ -295,14 +326,80 @@ async fn check_file(state: State<'_, AppState>, path: String) -> Res<OwnFile> {
         .ok_or_else(|| "That file is empty.".into())
 }
 
+/// A model already on this computer that isn't in LocalHeart yet.
+#[derive(Serialize)]
+struct FoundFile {
+    #[serde(flatten)]
+    file: OwnFile,
+    path: PathBuf,
+    /// The app or folder it was found in.
+    from: String,
+}
+
+/// Looks for models from other apps, or in one folder. The ones that run best come first.
+#[tauri::command]
+async fn find_files(app: AppHandle, folder: Option<String>) -> Res<Vec<FoundFile>> {
+    let state = app.state::<AppState>();
+    own_allowed(&state)?;
+    let p = app.path();
+    let homes = find::Homes {
+        home: p.home_dir().map_err(err)?,
+        config: p.config_dir().map_err(err)?,
+        data: p.data_dir().map_err(err)?,
+        local: p.local_data_dir().map_err(err)?,
+        cache: p.cache_dir().map_err(err)?,
+        downloads: p.download_dir().ok(),
+    };
+    let found = tokio::task::spawn_blocking(move || match folder {
+        Some(f) => find::inside(&PathBuf::from(f)),
+        None => find::everywhere(&homes),
+    })
+    .await
+    .map_err(err)?;
+    let mine = db::models(&state.db()).map_err(err)?;
+    let (hw, ctx) = (state.hardware(), state.tune().params().ctx);
+    let mut out: Vec<FoundFile> = found
+        .into_iter()
+        // The same file has the same size, to the byte, wherever it came from.
+        .filter(|f| {
+            !mine
+                .iter()
+                .any(|m| m.status == "ready" && m.size == f.model.files[0].size)
+        })
+        .filter_map(|f| {
+            let offer = catalog::offers(vec![f.model], &hw, ctx).pop()?;
+            Some(FoundFile {
+                file: OwnFile {
+                    offer,
+                    chats: f.chats,
+                },
+                path: f.path,
+                from: f.from,
+            })
+        })
+        .collect();
+    let rank = |f: &FoundFile| match f.file.offer.fit.as_str() {
+        "great" => 0,
+        "ok" => 1,
+        _ => 2,
+    };
+    out.sort_by_key(|f| (rank(f), std::cmp::Reverse(f.file.offer.pick.size)));
+    Ok(out)
+}
+
 /// Adds a .gguf file as a brain. Needs no internet.
 #[tauri::command]
-async fn add_file(app: AppHandle, path: String, on_progress: Channel<f32>) -> Res<LocalModel> {
+async fn add_file(
+    app: AppHandle,
+    path: String,
+    name: Option<String>,
+    on_progress: Channel<f32>,
+) -> Res<LocalModel> {
     own_allowed(&app.state::<AppState>())?;
     let app2 = app.clone();
     let m = tokio::task::spawn_blocking(move || {
         let last = std::sync::atomic::AtomicU32::new(u32::MAX);
-        own::add(&app2.state::<AppState>(), &PathBuf::from(path), |p| {
+        own::add(&app2.state::<AppState>(), &PathBuf::from(path), name.as_deref(), |p| {
             // Once per percent is plenty.
             let pct = (p * 100.0) as u32;
             if last.swap(pct, Ordering::Relaxed) != pct {
@@ -341,6 +438,7 @@ fn resume_download(app: AppHandle, id: String) -> Res<()> {
 
 #[tauri::command]
 async fn remove_model(state: State<'_, AppState>, id: String) -> Res<()> {
+    not_moving(&state)?;
     download::remove(&state, &id).await;
     Ok(())
 }
@@ -614,12 +712,13 @@ async fn clear_all_data(
     if f.enabled && !f.check(pin.as_deref().unwrap_or("")) {
         return Err("That PIN isn't right.".into());
     }
+    not_moving(&state)?;
     state.engine.lock().await.stop().await;
     for (_, flag) in state.jobs.lock().unwrap().iter() {
         flag.store(true, Ordering::Relaxed);
     }
     tokio::time::sleep(Duration::from_millis(500)).await;
-    let _ = std::fs::remove_dir_all(state.data.join("models"));
+    place::clear(&state);
     let _ = state.voice.remove(&state.data).await;
     {
         let db = state.db();
@@ -773,6 +872,41 @@ fn export_chat(state: State<'_, AppState>, id: String, path: String) -> Res<Stri
         .unwrap_or_default())
 }
 
+fn not_moving(state: &AppState) -> Res<()> {
+    if state.moving.load(Ordering::Relaxed) {
+        return Err("Your brains are moving. Try again when they're done.".into());
+    }
+    Ok(())
+}
+
+/// Picks the folder for new brains. Without one, back to LocalHeart's own.
+#[tauri::command]
+async fn set_brains_folder(app: AppHandle, folder: Option<String>) -> Res<()> {
+    let state = app.state::<AppState>();
+    if state.family().enabled {
+        return Err("That's off in Family mode.".into());
+    }
+    place::choose(&state, folder.map(PathBuf::from).as_deref())
+}
+
+/// Moves the brains kept elsewhere into the picked folder.
+#[tauri::command]
+async fn move_brains(app: AppHandle, on_progress: Channel<f32>) -> Res<()> {
+    let state = app.state::<AppState>();
+    if state.family().enabled {
+        return Err("That's off in Family mode.".into());
+    }
+    let last = Arc::new(std::sync::atomic::AtomicU32::new(u32::MAX));
+    place::bring_all(&state, move |p| {
+        // Once per percent is plenty.
+        let pct = (p * 100.0) as u32;
+        if last.swap(pct, Ordering::Relaxed) != pct {
+            let _ = on_progress.send(p);
+        }
+    })
+    .await
+}
+
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 struct Storage {
@@ -783,25 +917,31 @@ struct Storage {
     /// Chats, settings and taught files.
     other: u64,
     count: usize,
+    /// The folder people picked for brains, if they did.
+    folder: Option<PathBuf>,
+    /// How many brains are kept somewhere else.
+    elsewhere: usize,
 }
 
 #[tauri::command]
 async fn get_storage(state: State<'_, AppState>) -> Res<Storage> {
-    let count = db::models(&state.db())
-        .map_err(err)?
-        .iter()
-        .filter(|m| m.status == "ready")
-        .count();
+    let models = db::models(&state.db()).map_err(err)?;
+    let count = models.iter().filter(|m| m.status == "ready").count();
     let data = state.data.clone();
+    let folder = place::chosen(&state);
+    let elsewhere = place::elsewhere(models, &place::current(&state)).len();
     tokio::task::spawn_blocking(move || {
-        let brains = export::size_of(&data.join("models"));
+        let own = export::size_of(&data.join("models"));
+        let brains = own + folder.as_deref().map(export::size_of).unwrap_or(0);
         let engine = export::size_of(&data.join("engine"));
         let all = export::size_of(&data);
         Storage {
             brains,
             engine,
-            other: all.saturating_sub(brains + engine),
+            other: all.saturating_sub(own + engine),
             count,
+            folder,
+            elsewhere,
         }
     })
     .await
@@ -812,7 +952,7 @@ async fn get_storage(state: State<'_, AppState>) -> Res<Storage> {
 #[tauri::command]
 fn show_data_folder(app: AppHandle, state: State<'_, AppState>) -> Res<()> {
     use tauri_plugin_opener::OpenerExt;
-    let models = state.data.join("models");
+    let models = place::current(&state);
     let target = if models.exists() { models } else { state.data.clone() };
     app.opener()
         .reveal_item_in_dir(target)
@@ -907,28 +1047,15 @@ pub fn run() {
             }
             teach::init(&conn)?;
             voice::clean(&data);
-            own::clean_up(&data);
+            place::clean_up(&data.join("models"));
+            if let Some(dir) = db::get::<PathBuf>(&conn, "models_dir") {
+                // It may be on a slow or sleeping disk: don't hold up the start.
+                std::thread::spawn(move || place::clean_up(&dir));
+            }
             if db::get::<bool>(&conn, "offline").unwrap_or(false) {
                 net::OFFLINE.store(true, Ordering::Relaxed);
             }
-            app.manage(AppState {
-                data,
-                db: Mutex::new(conn),
-                http: net::client(),
-                local: net::local_client(),
-                hw: Mutex::new(None),
-                jobs: Mutex::new(HashMap::new()),
-                engine: tokio::sync::Mutex::new(engine::Engine::default()),
-                stop: AtomicBool::new(false),
-                install_lock: tokio::sync::Mutex::new(()),
-                engine_pct: std::sync::atomic::AtomicU32::new(0),
-                engine_pid: std::sync::atomic::AtomicU32::new(0),
-                guard_tripped: AtomicBool::new(false),
-                power: Mutex::new(None),
-                crashed: AtomicBool::new(crashed),
-                quick: Default::default(),
-                voice: voice::Voice::default(),
-            });
+            app.manage(AppState::new(data, conn, crashed));
 
             // The Quick Ask shortcut. A desktop that can't offer one still gets the app.
             let _ = app
@@ -1018,6 +1145,9 @@ pub fn run() {
             search_models,
             check_file,
             add_file,
+            find_files,
+            set_brains_folder,
+            move_brains,
             list_models,
             start_download,
             pause_download,
