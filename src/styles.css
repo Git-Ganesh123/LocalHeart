@@ -781,3 +781,25 @@ html.quick, html.quick body { background: transparent; }
 .own-what .fit.great { color: var(--safe); }
 .own-what .fit.ok { color: var(--warn); }
 .own-what .fit.big { color: var(--faint); }
+
+/* ---------- first-time tour ---------- */
+.tour { position: fixed; inset: 0; z-index: 50; animation: fade 0.3s ease both; }
+.tour-spot {
+  position: absolute; border-radius: 20px; pointer-events: none;
+  border: 1.5px solid rgba(var(--glow-rgb), 0.7);
+  box-shadow: 0 0 0 200vmax rgba(var(--night-rgb), 0.78), 0 0 36px rgba(var(--ember-rgb), 0.35);
+  transition: left 0.35s var(--ease), top 0.35s var(--ease), width 0.35s var(--ease), height 0.35s var(--ease);
+}
+.tour-card {
+  position: absolute; width: min(340px, calc(100vw - 32px)); padding: 24px; border-radius: 24px;
+  background: var(--surface); background-image: var(--sheen); border: 1px solid var(--line-2);
+  box-shadow: var(--lip), 0 24px 60px rgba(var(--shade-rgb), 0.45);
+  display: flex; flex-direction: column; gap: 24px;
+}
+.tour-copy { display: flex; flex-direction: column; gap: 8px; animation: fade 0.35s ease both; }
+.tour-copy h3 { font-size: 22px; }
+.tour-copy p { color: var(--muted); }
+.tour-card footer { display: flex; align-items: center; gap: 20px; }
+.tour-count { flex: 1; font-size: 12px; color: var(--muted); }
+.tour-card .btn { height: 44px; padding: 0 20px; font-size: 14px; }
+.tour-card .link { height: 44px; padding: 0 4px; }

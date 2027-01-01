@@ -13,6 +13,11 @@ To release a new version:
 `npm run notes:check` (also run by CI and Release) fails if a step is missing.
 -->
 
+## 0.1.20 · 2027-01-02
+
+- **A quick tour.** New here? After your first brain arrives, five short steps show you around. Skip any time.
+- See it again whenever you like: Settings, then Take the tour.
+
 ## 0.1.19 · 2026-12-26
 
 - **Find my models.** Already use LM Studio, Ollama, Jan or GPT4All? In Brains, tap Add your own, then Find my models. LocalHeart lists what's on your computer and what runs well. On the same disk they usually take no extra space.

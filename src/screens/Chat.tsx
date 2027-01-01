@@ -236,7 +236,7 @@ export function Chat() {
       </div>
 
       <div className="composer">
-        <div className={`box ${mic !== 'off' ? 'hearing' : ''}`}>
+        <div data-tour="ask" className={`box ${mic !== 'off' ? 'hearing' : ''}`}>
           {mic !== 'off' && <Wave />}
           <label className="sr" htmlFor="msg">Message</label>
           <textarea
