@@ -188,7 +188,7 @@ function VoiceGroup() {
 }
 
 function General() {
-  const { settings, hardware, refresh, say } = useApp();
+  const { settings, hardware, activeId, startTour, refresh, say } = useApp();
   const [storage, setStorage] = useState<Storage | null>(null);
   const [pinFor, setPinFor] = useState<null | 'on' | 'off'>(null);
   const [pin, setPin] = useState('');
@@ -328,6 +328,7 @@ function General() {
         </Row>
         <div className="set-links">
           <button className="link" onClick={() => useApp.setState({ settingsTab: 'new' })}>What’s new</button>
+          {activeId && <button className="link" onClick={startTour}>Take the tour</button>}
           <button className="link" onClick={() => openUrl(SITE)}>Website</button>
           <button className="link" onClick={() => openUrl(REPO)}>Source code</button>
           <button className="link" onClick={() => openUrl(`${REPO}/issues/new/choose`)}>Report a problem</button>

@@ -5,6 +5,7 @@ import { Heart } from './components/Heart';
 import { IconBrains, IconChat, IconGear, IconGlobe, IconHistory, IconLearn, IconShield, IconTeach, IconTune, IconWifi } from './components/Icons';
 import { ImportSheet } from './components/Share';
 import { OwnSheet } from './components/Own';
+import { Tour } from './components/Tour';
 import { WebSheet, useWeb } from './components/Web';
 import { run, shortcut } from './actions';
 import { Chat } from './screens/Chat';
@@ -20,7 +21,7 @@ import { Welcome } from './screens/Welcome';
 import { useApp } from './store';
 
 export default function App() {
-  const { screen, panel, toast, settings, sheet, ownPath, boot, go, openSettings } = useApp();
+  const { screen, panel, toast, settings, sheet, ownPath, tour, models, activeId, boot, go, openSettings } = useApp();
   useEffect(() => {
     boot();
   }, [boot]);
@@ -45,6 +46,7 @@ export default function App() {
   // Once as the app opens, and again when the switch or the key changes.
   useEffect(() => { useApp.getState().checkLeft(); }, [web, own]);
 
+  const touring = tour && screen === 'chat' && !panel && !sheet && models.some((m) => m.id === activeId);
   const onboarding = screen === 'welcome' || screen === 'scan';
   const togglePanel = (p: 'tune' | 'history' | 'teach') => useApp.setState({ panel: panel === p ? null : p });
   const toggleOffline = async () => {
@@ -60,15 +62,15 @@ export default function App() {
         <nav className="rail" aria-label="Main">
           <div className="logo"><Heart size={30} mode="still" /></div>
           <button className={`icon-btn ${screen === 'chat' && !panel ? 'on' : ''}`} aria-label="Chat" title="Chat" onClick={() => go('chat')}><IconChat /></button>
-          <button className={`icon-btn ${screen === 'pick' ? 'on' : ''}`} aria-label="Brains" title="Brains" onClick={() => go('pick')}><IconBrains /></button>
+          <button className={`icon-btn ${screen === 'pick' ? 'on' : ''}`} data-tour="brains" aria-label="Brains" title="Brains" onClick={() => go('pick')}><IconBrains /></button>
           <button className={`icon-btn ${panel === 'history' ? 'on' : ''}`} aria-label="Past chats" title="Past chats" onClick={() => togglePanel('history')}><IconHistory /></button>
-          <button className={`icon-btn ${panel === 'tune' ? 'on' : ''}`} aria-label="Tune" title="Tune" onClick={() => togglePanel('tune')}><IconTune /></button>
+          <button className={`icon-btn ${panel === 'tune' ? 'on' : ''}`} data-tour="tune" aria-label="Tune" title="Tune" onClick={() => togglePanel('tune')}><IconTune /></button>
           <button className={`icon-btn ${panel === 'teach' ? 'on' : ''}`} aria-label="Teach it about you" title="Teach it about you" onClick={() => togglePanel('teach')}><IconTeach /></button>
           {!settings?.family && (
-            <button className={`icon-btn ${web || sheet === 'web' ? 'on' : ''}`} aria-label={`Search the web, ${web ? 'on' : 'off'}`}
+            <button className={`icon-btn ${web || sheet === 'web' ? 'on' : ''}`} data-tour="web" aria-label={`Search the web, ${web ? 'on' : 'off'}`}
               title="Search the web" onClick={() => useApp.setState({ sheet: 'web' })}><IconGlobe /></button>
           )}
-          <button className={`icon-btn ${screen === 'learn' ? 'on' : ''}`} aria-label="Understand these models" title="Understand these models" onClick={() => go('learn')}><IconLearn /></button>
+          <button className={`icon-btn ${screen === 'learn' ? 'on' : ''}`} data-tour="learn" aria-label="Understand these models" title="Understand these models" onClick={() => go('learn')}><IconLearn /></button>
           <div className="spacer" />
           <button className={`icon-btn ${settings?.offline ? 'on' : ''}`} aria-pressed={!!settings?.offline}
             aria-label={settings?.offline ? 'Offline mode on' : 'Offline mode off'} title="Offline mode" onClick={toggleOffline}>
@@ -98,6 +100,7 @@ export default function App() {
         {toast && <div className="toast" role="status">{toast}</div>}
         {settings && !onboarding && <UpdatePill offline={settings.offline} version={settings.version} />}
       </main>
+      {touring && <Tour />}
     </div>
   );
 }

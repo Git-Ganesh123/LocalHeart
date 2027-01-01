@@ -44,6 +44,8 @@ interface State {
   webLeft: WebLeft | null;
   /** The key was refused. */
   webBad: boolean;
+  /** The first-time tour is waiting to be shown in chat. */
+  tour: boolean;
 
   go: (s: Screen) => void;
   boot: () => Promise<void>;
@@ -52,6 +54,8 @@ interface State {
   openSettings: (tab?: SettingsTab) => void;
   getModel: (o: Offer, accepted: boolean) => Promise<void>;
   useModel: (id: string) => void;
+  startTour: () => void;
+  endTour: () => void;
   send: (text: string, retry?: boolean) => Promise<void>;
   retry: () => void;
   /** Asks what is left on the search key. Between asks, it counts down by itself. */
@@ -59,6 +63,9 @@ interface State {
   openConversation: (id: string | null) => Promise<void>;
   saveTune: (t: Tune) => Promise<void>;
 }
+
+/** Kept until the tour is finished or skipped, so closing the app during the first download doesn't lose it. */
+const TOUR = 'lh-tour';
 
 /** When the searches left were last asked for. */
 let leftAt = 0;
@@ -87,6 +94,7 @@ export const useApp = create<State>((set, get) => ({
   moving: null,
   webLeft: null,
   webBad: false,
+  tour: !!localStorage.getItem(TOUR),
 
   go: (screen) => set({ screen, error: null, panel: null }),
 
@@ -119,6 +127,11 @@ export const useApp = create<State>((set, get) => ({
     const { settings, models } = get();
     if (settings?.crashed) get().say('Your computer stopped suddenly last time. Safe mode is now on, so the AI uses the processor only. You can change it in Tune.');
     const ready = models.find((m) => m.status === 'ready');
+    // Only for new people: anyone already set up doesn't get it after an update.
+    if (settings && !settings.onboarded) {
+      localStorage.setItem(TOUR, '1');
+      set({ tour: true });
+    }
     if (settings?.onboarded) set(ready ? { screen: 'chat', activeId: ready.id } : { screen: 'pick' });
   },
 
@@ -144,6 +157,13 @@ export const useApp = create<State>((set, get) => ({
 
   useModel: (id) => {
     set({ activeId: id, screen: 'chat', panel: null });
+  },
+
+  startTour: () => set({ tour: true, screen: 'chat', panel: null, sheet: null, error: null }),
+
+  endTour: () => {
+    localStorage.removeItem(TOUR);
+    set({ tour: false });
   },
 
   openConversation: async (id) => {
